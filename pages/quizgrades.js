@@ -9,7 +9,7 @@ var QG_kinds = [
   { id: 'quiz', label: 'Quiz' },
   { id: 'exam', label: 'Exam' },
   { id: 'activity', label: 'Activity' },
-  { id: 'written', label: 'Written assignment' },
+  { id: 'written', label: 'Assignment' },
   { id: 'project', label: 'Project' },
   { id: 'lab', label: 'Lab' },
   { id: 'oral', label: 'Oral' }
@@ -112,10 +112,54 @@ async function QG_listActivities(browse) {
   rows.forEach(function (item) {
     var btn = document.createElement('button');
     btn.type = 'button';
-    btn.textContent = item.title || 'Untitled';
+    btn.className = 'activity-card';
+    var title = document.createElement('strong');
+    title.textContent = item.title || 'Untitled';
+    btn.appendChild(title);
+    var said = QG_clip(item.instructions || item.description || item.desc || '', 110);
+    if (said) {
+      var blurb = document.createElement('span');
+      blurb.className = 'activity-blurb';
+      blurb.textContent = said;
+      btn.appendChild(blurb);
+    }
+    var meta = QG_activityMeta(item);
+    if (meta) {
+      var when = document.createElement('span');
+      when.className = 'activity-meta';
+      when.textContent = meta;
+      btn.appendChild(when);
+    }
     btn.onclick = function () { QG_openActivity(item.id); };
     host.appendChild(btn);
   });
+}
+
+function QG_clip(text, limit) {
+  var clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= limit) return clean;
+  var cut = clean.slice(0, limit);
+  var word = cut.lastIndexOf(' ');
+  if (word > 40) cut = cut.slice(0, word);
+  return cut + '…';
+}
+
+function QG_stamp(raw) {
+  var t = Date.parse(String(raw || '').replace(' ', 'T'));
+  if (!t) return '';
+  return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function QG_activityMeta(item) {
+  var created = QG_stamp(item.created_at || item.date);
+  var editedRaw = item.updated_at || '';
+  var edited = QG_stamp(editedRaw);
+  var parts = [];
+  if (created) parts.push('Created ' + created);
+  var createdKey = String(item.created_at || '').slice(0, 16);
+  var editedKey = String(editedRaw).slice(0, 16);
+  if (edited && editedKey && editedKey !== createdKey) parts.push('Edited ' + edited);
+  return parts.join(' · ');
 }
 
 async function QG_openActivity(id) {
@@ -330,7 +374,7 @@ async function QG_open(opts) {
       return;
     }
     QG_assignments = QG_assignments || [];
-    var typeNames = { written: 'Written', project: 'Project', lab: 'Lab', oral: 'Oral' };
+    var typeNames = { written: 'Assignment', project: 'Project', lab: 'Lab', oral: 'Oral' };
     QG_fillSelect(QG_assignments, 'No assignments yet', function (item) {
       var kind = typeNames[item.type] ? typeNames[item.type] + ' · ' : '';
       var section = item.target_section ? ' · ' + item.target_section : '';

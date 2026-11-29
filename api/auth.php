@@ -93,7 +93,7 @@ if ($method === 'POST' && $action === 'login') {
     $csrf = prism_csrf_token();
 
     prism_login_note_success($db, $role, (string) $user['id']);
-    $payload = prism_user_client_payload($db, $user);
+    $payload = prism_user_client_payload($db, $user, false);
     $payload['csrf_token'] = $csrf;
     ok($payload);
 }

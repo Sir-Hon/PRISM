@@ -671,7 +671,7 @@ if ($action === 'get_assignments') {
     prism_assert_class_access($db, $user, $class_id);
     prism_ensure_work_gate($db, 'assignments');
     $cols = ['id', 'class_id', 'teacher_id', 'title', 'type', 'instructions', 'points', 'due_date', 'created_at'];
-    foreach (['target_section', 'attach_url', 'attach_file_name', 'attach_file_path', 'attach_mime', 'due_time', 'closed', 'reopen_json'] as $col) {
+    foreach (['target_section', 'attach_url', 'attach_file_name', 'attach_file_path', 'attach_mime', 'due_time', 'closed', 'reopen_json', 'updated_at'] as $col) {
         if (prism_table_has_column($db, 'assignments', $col)) $cols[] = $col;
     }
     $stuSec = prism_student_section_for_filter($db, $user);
@@ -823,6 +823,9 @@ if ($action === 'update_assignment') {
     if ($hasAssignAttach) {
         array_push($sets, 'attach_url = ?', 'attach_file_name = ?', 'attach_file_path = ?', 'attach_mime = ?');
         array_push($vals, $attach_url, $afn, $afp, $amm);
+    }
+    if (prism_table_has_column($db, 'assignments', 'updated_at')) {
+        $sets[] = 'updated_at = NOW()';
     }
     $vals[] = $id;
     $vals[] = $user['id'];

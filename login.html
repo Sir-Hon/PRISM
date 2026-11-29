@@ -10,13 +10,13 @@
       if (localStorage.getItem('prism_remember') === '1') document.documentElement.classList.add('prism-remembering');
     } catch (e) {}
   </script>
-  <style>html.prism-remembering body { visibility:hidden; }</style>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet"/>
+  <style>html.prism-remembering body { visibility:visible; }</style>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root { --prism: #7c3aed; --prism-dark: #6d28d9; --prism-mid: #a78bfa; --student: #6366f1; --teacher: #10b981; --admin: #f59e0b; }
 
-    body { min-height:100vh; background:#0a0a0f; display:flex; flex-direction:column; align-items:center; justify-content:center; font-family:'DM Sans',sans-serif; overflow-x:hidden; }
+    body { min-height:100vh; background:#0a0a0f; display:flex; flex-direction:column; align-items:center; justify-content:center; font-family:'DM Sans',system-ui,sans-serif; overflow-x:hidden; }
     body::before { content:''; position:fixed; inset:0; background: radial-gradient(ellipse 60% 50% at 20% 30%,rgba(124,58,237,.14) 0%,transparent 60%), radial-gradient(ellipse 50% 40% at 80% 70%,rgba(16,185,129,.08) 0%,transparent 60%), radial-gradient(ellipse 40% 35% at 60% 10%,rgba(99,102,241,.10) 0%,transparent 55%); z-index:0; pointer-events:none; }
 
     .wrapper { position:relative; z-index:1; text-align:center; padding:1.25rem 1rem; width:100%; max-width:420px; }
@@ -208,6 +208,6 @@
   <p class="footer">&copy; 2026 Prism Portal &middot; CTU Daanbantayan</p>
 </div>
 
-<script src="pages/login.js?v=24"></script>
+<script src="pages/login.js?v=25"></script>
 </body>
 </html>

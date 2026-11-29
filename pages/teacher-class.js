@@ -677,6 +677,14 @@ function prismPeopleRow(person, role) {
   var title = document.createElement('div');
   title.className = 'people-name';
   title.textContent = (person && person.name) || (role === 'teacher' ? 'Teacher' : 'Student');
+  if (person && person.id && typeof prismBindPeoplePeek === 'function') {
+    prismBindPeoplePeek(title, {
+      id: person.id,
+      name: person.name || title.textContent,
+      role: role,
+      section: person.section || ''
+    });
+  }
   main.appendChild(title);
   var meta = document.createElement('div');
   meta.className = 'people-meta';
@@ -1331,9 +1339,20 @@ function editAssignment(id) {
   if (sel) sel.value = sec && [].some.call(sel.options, function (opt) { return opt.value === sec; }) ? sec : '__all__';
 }
 function classworkEditButton(kind, id) {
-  var fn = kind === 'assignment' ? 'editAssignment' : 'editMaterial';
-  return '<button type="button" class="cw-edit" title="Edit" aria-label="Edit" onclick="event.preventDefault();event.stopPropagation();' + fn + '(' + JSON.stringify(String(id)) + ')">'
+  return '<button type="button" class="cw-edit" title="Edit" aria-label="Edit" data-cw-kind="' + teacherEsc(kind) + '" data-cw-id="' + teacherEsc(id) + '">'
     + '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>';
+}
+function bindClassworkEdits(root) {
+  if (!root) return;
+  root.querySelectorAll('.cw-edit').forEach(function (btn) {
+    btn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var id = btn.getAttribute('data-cw-id') || '';
+      if (btn.getAttribute('data-cw-kind') === 'assignment') editAssignment(id);
+      else editMaterial(id);
+    });
+  });
 }
 function teacherMaterialPieces(it) {
   var raw = it && it.attachments_json;
@@ -1393,7 +1412,7 @@ function openClassworkComposer(kind, keepEdit) {
   if (asgn) asgn.hidden = kind !== 'assignment';
   if (kind === 'assignment') fillAsgnSide();
   var box = kind === 'assignment' ? asgn : mat;
-  if (box && box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
+  if (box && box.scrollIntoView) box.scrollIntoView({ block: 'start' });
 }
 function closeClassworkComposer() {
   var mat = document.getElementById('cw-composer-material');
@@ -1460,7 +1479,7 @@ function renderClasswork() {
       + (note ? '<div style="margin-top:.25rem;white-space:pre-wrap;">' + teacherEsc(note) + '</div>' : '')
       + '<div class="cw-actions">' + actions
       + '<button type="button" class="mat-del" onclick="deleteMaterial(\'' + it.id + '\')">Remove</button></div>';
-    return '<details class="cw-item"><summary><span class="cw-ico">' + classworkIcon('material') + '</span><span class="cw-title">' + teacherEsc(it.title || 'Material') + '</span><span class="cw-summary-tools">' + classworkEditButton('material', it.id) + '</span><span class="cw-date">' + teacherEsc(classworkPosted(it.created_at || it.date)) + '</span></summary><div class="cw-body">' + body + '</div></details>';
+    return '<div class="cw-line"><details class="cw-item"><summary><span class="cw-ico">' + classworkIcon('material') + '</span><span class="cw-title">' + teacherEsc(it.title || 'Material') + '</span><span class="cw-date">' + teacherEsc(classworkPosted(it.created_at || it.date)) + '</span></summary><div class="cw-body">' + body + '</div></details>' + classworkEditButton('material', it.id) + '</div>';
   }
   function asgnRow(it) {
     var dStr = it.due_date || it.due || '';
@@ -1487,11 +1506,11 @@ function renderClasswork() {
       + '<div class="cw-actions">' + actions
       + '<button type="button" onclick="openSubjectRecords()" style="border:none;background:none;color:#059669;font-weight:700;cursor:pointer;font-family:inherit;font-size:.78rem;">Records</button>'
       + '<button type="button" class="mat-del" onclick="deleteAssignment(\'' + it.id + '\')">Remove</button></div>';
-    return '<details class="cw-item"><summary><span class="cw-ico assignment">' + classworkIcon('assignment') + '</span><span class="cw-title">' + teacherEsc(it.title || 'Assignment') + '</span><span class="cw-summary-tools">' + classworkEditButton('assignment', it.id) + '</span><span class="cw-date">' + teacherEsc(classworkPosted(it.created_at || it.date)) + '</span></summary><div class="cw-body">' + body + '</div></details>';
+    return '<div class="cw-line"><details class="cw-item"><summary><span class="cw-ico assignment">' + classworkIcon('assignment') + '</span><span class="cw-title">' + teacherEsc(it.title || 'Assignment') + '</span><span class="cw-date">' + teacherEsc(classworkPosted(it.created_at || it.date)) + '</span></summary><div class="cw-body">' + body + '</div></details>' + classworkEditButton('assignment', it.id) + '</div>';
   }
   var groups = [];
   if (mats.length) groups.push(classworkTopic('Materials', mats.map(matRow).join('')));
-  var typeNames = { written: 'Written', project: 'Projects', lab: 'Laboratory exercises', oral: 'Oral' };
+  var typeNames = { written: 'Assignment', project: 'Projects', lab: 'Laboratory exercises', oral: 'Oral' };
   var typeOrder = ['lab', 'written', 'project', 'oral'];
   typeOrder.forEach(function (type) {
     var rows = asgns.filter(function (it) { return (it.type || 'written') === type; });
@@ -1501,6 +1520,7 @@ function renderClasswork() {
     ? 'No classwork yet. Use the plus button to add a material or an assignment.'
     : 'Nothing matches this filter.';
   list.innerHTML = groups.length ? groups.join('') : '<div class="cw-empty">' + empty + '</div>';
+  bindClassworkEdits(list);
 }
 
 function renderMaterials(){
@@ -1663,7 +1683,7 @@ function renderAssignments(){
     list.innerHTML='<div style="text-align:center;padding:2rem;color:#9ca3af;font-size:.9rem;">No assignment matches this filter. Choose <strong>All assignments</strong> above.</div>';
     return;
   }
-  const typeIcons={written:'Written',project:'Project',lab:'Lab',oral:'Oral'};
+  const typeIcons={written:'Assignment',project:'Project',lab:'Lab',oral:'Oral'};
   const btnBase = 'border:none;padding:.32rem .7rem;border-radius:8px;font-size:.72rem;font-weight:700;white-space:nowrap;cursor:pointer;text-decoration:none;';
   list.innerHTML=displayItems.map(it=>{
     const dStr = it.due_date||it.due||'';

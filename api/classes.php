@@ -38,7 +38,7 @@ function prism_class_hex(string $raw): string {
 if ($method === 'GET' && $action === 'mine') {
     if ($user['role'] === 'teacher') {
         $coverSql = prism_ensure_class_cover($db)
-            ? ", (c.cover IS NOT NULL AND c.cover <> '') AS has_cover"
+            ? ", (c.cover IS NOT NULL) AS has_cover"
             : ', 0 AS has_cover';
         $stmt = $db->prepare(
             'SELECT c.id, c.teacher_id, c.subject, c.code, c.color' . $coverSql . ', c.created_at,
@@ -50,7 +50,7 @@ if ($method === 'GET' && $action === 'mine') {
     } else {
         // Student — get joined classes with teacher info
         $coverSql = prism_ensure_class_cover($db)
-            ? ", (c.cover IS NOT NULL AND c.cover <> '') AS has_cover"
+            ? ", (c.cover IS NOT NULL) AS has_cover"
             : ', 0 AS has_cover';
         $stmt = $db->prepare(
             'SELECT c.id, c.teacher_id, c.subject, c.code, c.color' . $coverSql . ', c.created_at,

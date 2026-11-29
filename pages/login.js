@@ -10,7 +10,7 @@ var ROLE_CONFIG = {
   teacher: {
     label: 'Teacher', accent: '#10b981',
     badgeBg: 'rgba(16,185,129,.15)', badgeColor: '#6ee7b7',
-    placeholder: 'e.g. 2024-00001',
+    placeholder: 'e.g. t001',
     note: 'Use the teacher ID and CTU email an administrator created for you.'
   },
   admin: {

@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM - Subject workspace</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=35"/>
+  <link rel="stylesheet" href="portal.css?v=36"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     :root { --t:#10b981; --t-dark:#059669; --t-light:#d1fae5; --t-mid:#6ee7b7; }
@@ -284,12 +284,15 @@
     .cw-topic > summary::-webkit-details-marker { display:none; }
     .cw-topic > summary .cw-chev { width:18px; height:18px; color:#5f6368; transition:transform .15s; }
     .cw-topic:not([open]) > summary .cw-chev { transform:rotate(-90deg); }
+    .cw-line { display:flex; align-items:flex-start; border-top:1px solid #e5e7eb; }
+    .cw-line > .cw-item { flex:1; min-width:0; border-top:none; }
+    .cw-line > .cw-edit { margin:.7rem .75rem 0 0; width:36px; height:36px; flex-shrink:0; }
     .cw-item { border-top:1px solid #e5e7eb; }
     .cw-item > summary { list-style:none; display:flex; align-items:center; gap:.85rem; padding:.85rem 1.1rem; cursor:pointer; }
     .cw-item > summary::-webkit-details-marker { display:none; }
     .cw-ico { width:36px; height:36px; border-radius:50%; border:1px solid #dadce0; display:flex; align-items:center; justify-content:center; color:#5f6368; flex-shrink:0; background:#fff; }
     .cw-ico.assignment { color:#be185d; border-color:#fbcfe8; }
-    .cw-title { flex:1; min-width:0; font-size:.95rem; color:#202124; font-weight:500; }
+    .cw-title { flex:1; min-width:0; font-size:.95rem; color:#202124; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .cw-date { color:#5f6368; font-size:.82rem; white-space:nowrap; }
     .cw-body { padding:0 1.1rem 1rem 4.2rem; color:#3c4043; font-size:.88rem; }
     .cw-body .cw-actions { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.55rem; }
@@ -308,7 +311,8 @@
     html[data-theme="dark"] .cw-filter,
     html[data-theme="dark"] .cw-body,
     html[data-theme="dark"] .cw-empty { color:#d1d5db; }
-    html[data-theme="dark"] .cw-item { border-top-color:#2e3350; }
+    html[data-theme="dark"] .cw-item,
+    html[data-theme="dark"] .cw-line { border-top-color:#2e3350; }
     html[data-theme="dark"] .cw-menu button:hover,
     html[data-theme="dark"] .gc-x:hover { background:#241c3d; }
 
@@ -348,18 +352,25 @@
     .submit-light { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:.45rem; background:#c4c4c4; box-shadow:0 0 0 3px rgba(196,196,196,.45); vertical-align:middle; }
     .submit-light.on { background:#22c55e; box-shadow:0 0 0 3px rgba(34,197,94,.28); }
     .sheet-bar .sheet-back { margin:0; }
-    .browse-title { font-family:'DM Sans',sans-serif; font-size:1.15rem; font-weight:800; margin:0 0 .8rem; color:#16132b; }
+    .browse-title { font-family:'DM Sans',sans-serif; font-size:1.15rem; font-weight:800; margin:0 0 .8rem; color:#16132b; background:transparent; }
     .type-picks, .activity-picks { display:flex; flex-wrap:wrap; gap:.5rem; }
+    .activity-picks { flex-direction:column; align-items:stretch; }
     .type-picks button, .activity-picks button { border:1px solid #e4dffa; background:#fff; color:#16132b; border-radius:12px; padding:.7rem .9rem; font-family:'DM Sans',sans-serif; font-weight:700; cursor:pointer; text-align:left; }
+    .activity-picks button { width:100%; display:flex; flex-direction:column; align-items:flex-start; gap:.22rem; }
+    .activity-blurb { font-weight:500; font-size:.8rem; line-height:1.4; color:#6b7280; }
+    .activity-meta { font-weight:600; font-size:.72rem; color:#7c6a92; }
     .type-picks button:hover, .activity-picks button:hover { border-color:#7c3aed; }
     button.people-row, .roster-name { width:100%; cursor:pointer; text-align:left; font-family:'DM Sans',sans-serif; color:inherit; }
-    html[data-theme="dark"] .browse-title,
+    html[data-theme="dark"] .browse-title { color:#f3f4f6; background:transparent; }
     html[data-theme="dark"] .type-picks button,
     html[data-theme="dark"] .activity-picks button,
     html[data-theme="dark"] .gc-card { color:#f3f4f6; background:#1a1d2e; }
+    html[data-theme="dark"] .activity-blurb,
+    html[data-theme="dark"] .activity-meta { color:#d1d5db; background:transparent; }
     html[data-theme="dark"] .gc-meta, html[data-theme="dark"] .gc-empty { color:#d1d5db; }
     @media(max-width:640px){ .gc-card{ width:100%; } }
-    .sheet-bar { display:flex; align-items:center; gap:.75rem; flex-wrap:wrap; margin-bottom:1rem; }
+    .sheet-bar { display:flex; align-items:center; justify-content:space-between; gap:.75rem 1rem; flex-wrap:wrap; margin-bottom:1rem; }
+    .sheet-student { display:flex; align-items:center; gap:.5rem; margin-left:auto; min-width:0; flex-wrap:wrap; }
     .qg-student-nav { margin:0; flex:1; min-width:0; }
     .qg-student-nav h3 { margin:0; font-size:1rem; }
     .sheet-nav { width:36px; height:36px; border-radius:50%; border:1.5px solid var(--t-light, #ddd6fe); background:#fff; color:var(--t, #7c3aed); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; padding:0; flex-shrink:0; }
@@ -495,7 +506,17 @@
       .tc-bar-class h1 { font-size:.92rem; }
       .tc-code { font-size:.72rem; letter-spacing:.04em; }
       .tc-topbar .topbar-logo { display:none; }
+      .tc-code { display:none; }
+      .tc-bar-class { min-width:0; }
       .sub-tab { padding:.5rem .7rem; font-size:.82rem; }
+      .cw-bar { flex-wrap:wrap; }
+      .cw-search { min-width:0; width:100%; }
+      .cw-filter { max-width:100%; }
+      .sheet-bar { width:100%; }
+      .sheet-student { margin-left:0; width:100%; }
+      .sheet-bar select { min-width:0; flex:1 1 8rem; }
+      .qg-filters label { min-width:0; width:100%; }
+      #class-quiz-frame { height:72vh !important; }
       #class-content > .sub-tabs { display:none; }
       .sub-pick { display:block; width:100%; box-sizing:border-box; margin:0 0 .9rem; border:1.5px solid #d1fae5; background:#fff; color:#16132b; border-radius:12px; padding:.72rem .85rem; font-family:'DM Sans',sans-serif; font-size:1rem; font-weight:700; }
       .t-card { padding:1rem; }
@@ -576,7 +597,7 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=54"></script>
+<script src="api.js?v=55"></script>
 <script src="script.js?v=24"></script>
 <script src="portal-sidebar.js?v=31"></script>
 <div class="topbar tc-topbar">
@@ -670,7 +691,7 @@
               <option value="all">All</option>
               <option value="material">Materials</option>
               <option value="assignment">Assignments</option>
-              <option value="written">Written</option>
+              <option value="written">Assignment</option>
               <option value="project">Project</option>
               <option value="lab">Lab</option>
               <option value="oral">Oral</option>
@@ -779,7 +800,7 @@
               </label>
               <label>Type
                 <select id="asgn-type">
-                  <option value="written">Written</option>
+                  <option value="written">Assignment</option>
                   <option value="project">Project</option>
                   <option value="lab">Lab</option>
                   <option value="oral">Oral</option>
@@ -838,11 +859,13 @@
         <div id="records-sheet" hidden>
         <div class="sheet-bar" id="sheet-bar">
           <button type="button" class="sheet-back" onclick="backToRecordStudents()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Students</span></button>
-          <button type="button" class="sheet-nav" id="sheet-prev" onclick="stepSheetStudent(-1)" aria-label="Previous student" title="Previous student"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-          <label for="sheet-student">Student</label>
-          <select id="sheet-student" onchange="onSheetStudentChange()"></select>
-          <button type="button" class="sheet-nav" id="sheet-next" onclick="stepSheetStudent(1)" aria-label="Next student" title="Next student"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-          <span class="sheet-status" id="sheet-status"></span>
+          <div class="sheet-student">
+            <button type="button" class="sheet-nav" id="sheet-prev" onclick="stepSheetStudent(-1)" aria-label="Previous student" title="Previous student"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <label for="sheet-student">Student</label>
+            <select id="sheet-student" onchange="onSheetStudentChange()"></select>
+            <button type="button" class="sheet-nav" id="sheet-next" onclick="stepSheetStudent(1)" aria-label="Next student" title="Next student"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            <span class="sheet-status" id="sheet-status"></span>
+          </div>
         </div>
         <div class="sub-tabs" id="sheet-kind-tabs">
           <button type="button" class="sub-tab active" onclick="showSheetKind('attendance', this)">Attendance</button>
@@ -857,8 +880,8 @@
   </main>
 </div>
 
-<script src="pages/teacher-class.js?v=50"></script>
-<script src="pages/quizgrades.js?v=10"></script>
-<script src="pages/sheets.js?v=13"></script>
+<script src="pages/teacher-class.js?v=52"></script>
+<script src="pages/quizgrades.js?v=11"></script>
+<script src="pages/sheets.js?v=14"></script>
 </body>
 </html>

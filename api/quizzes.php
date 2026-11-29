@@ -80,7 +80,7 @@ if ($action === 'get') {
     $brief = (string) ($_GET['brief'] ?? '') === '1';
     if ($user['role'] === 'teacher' && $brief) {
         $cols = 'id, class_id, teacher_id, title, type, published, time_limit, due_date, attempts, total_points, created_at';
-        foreach (['due_time', 'allow_skip', 'target_section', 'instructions', 'shuffle', 'reveal'] as $col) {
+        foreach (['due_time', 'allow_skip', 'target_section', 'instructions', 'shuffle', 'reveal', 'updated_at'] as $col) {
             if (prism_table_has_column($db, 'quizzes', $col)) $cols .= ', ' . $col;
         }
         if (prism_table_has_column($db, 'quizzes', 'closed')) $cols .= ', closed, reopen_json';
@@ -208,6 +208,9 @@ if ($method === 'POST' && $action === 'save') {
     }
     if ($hasTs) {
         $upd = 'target_section=VALUES(target_section), ' . $upd;
+    }
+    if (prism_table_has_column($db, 'quizzes', 'updated_at')) {
+        $upd .= ', updated_at=NOW()';
     }
     $ph = implode(',', array_fill(0, count($vals), '?'));
     $db->prepare(

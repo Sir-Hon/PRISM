@@ -788,6 +788,10 @@ function prism_ensure_work_gate(PDO $db, string $table): void {
             $db->exec('ALTER TABLE `' . $table . '` ADD COLUMN reopen_json TEXT NULL');
             prism_table_columns($db, $table, true);
         }
+        if (!prism_table_has_column($db, $table, 'updated_at')) {
+            $db->exec('ALTER TABLE `' . $table . '` ADD COLUMN updated_at DATETIME NULL DEFAULT NULL');
+            prism_table_columns($db, $table, true);
+        }
     } catch (Throwable $e) {
         error_log('PRISM work gate: ' . $e->getMessage());
     }

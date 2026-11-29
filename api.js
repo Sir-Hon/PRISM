@@ -1527,6 +1527,10 @@ const PrismProfile = {
     const data = await apiGet('profile', 'get', user_id ? { user_id } : {});
     return data.profile;
   },
+  async peek(user_id) {
+    const data = await apiGet('profile', 'peek', { user_id: user_id });
+    return data.card || null;
+  },
   async save(profile) {
     return await apiCall('profile', 'save', 'POST', profile);
   },
@@ -1742,6 +1746,191 @@ function prismBannerServerGet(scope) {
   });
   __prismBannerServer[scope] = { __pending: true, __promise: promise };
   return promise;
+}
+
+var __prismPeekCache = {};
+var __prismPeekCard = null;
+var __prismPeekToken = 0;
+var __prismPeekHideTimer = 0;
+var __prismPeekReplacing = false;
+var __prismPeekWatch = false;
+
+function prismPeekClip(text) {
+  var clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= 160) return clean;
+  return clean.slice(0, 157).replace(/\s+\S*$/, '') + '…';
+}
+
+function prismCancelPeekHide() {
+  clearTimeout(__prismPeekHideTimer);
+}
+
+function prismSchedulePeekHide() {
+  prismCancelPeekHide();
+  __prismPeekHideTimer = setTimeout(prismHidePeoplePeek, 140);
+}
+
+function prismHidePeoplePeek() {
+  prismCancelPeekHide();
+  __prismPeekToken++;
+  if (__prismPeekCard) {
+    __prismPeekCard.remove();
+    __prismPeekCard = null;
+  }
+}
+
+function prismWatchPeoplePeek() {
+  if (__prismPeekWatch) return;
+  __prismPeekWatch = true;
+  window.addEventListener('scroll', prismHidePeoplePeek, true);
+  document.addEventListener('pointerdown', function (ev) {
+    if (!__prismPeekCard) return;
+    var target = ev.target;
+    if (target && target.closest && (target.closest('.people-peek') || target.closest('[data-peek-bound="1"]'))) return;
+    prismHidePeoplePeek();
+  });
+}
+
+function prismPlacePeoplePeek(anchor) {
+  if (!__prismPeekCard || !anchor) return;
+  var box = anchor.getBoundingClientRect();
+  var card = __prismPeekCard;
+  var width = card.offsetWidth || 260;
+  var height = card.offsetHeight || 160;
+  var left = box.left;
+  if (left + width > window.innerWidth - 12) left = window.innerWidth - width - 12;
+  if (left < 8) left = 8;
+  var top = box.bottom + 8;
+  if (top + height > window.innerHeight - 8) top = Math.max(8, box.top - height - 8);
+  card.style.left = left + 'px';
+  card.style.top = top + 'px';
+}
+
+function prismPeekPhoto(anchor) {
+  var row = anchor && anchor.closest ? anchor.closest('.people-row') : null;
+  var img = row && row.querySelector('img.people-av');
+  var src = img ? String(img.getAttribute('src') || '') : '';
+  if (typeof prismSafeAvatarUrl === 'function') return prismSafeAvatarUrl(src);
+  return /^data:image\/|^https?:\/\//i.test(src) ? src : '';
+}
+
+function prismPaintPeoplePeek(anchor, person, card) {
+  var holding = (anchor && anchor.matches && anchor.matches(':hover'))
+    || (__prismPeekCard && __prismPeekCard.matches && __prismPeekCard.matches(':hover'));
+  __prismPeekReplacing = true;
+  if (holding) prismCancelPeekHide();
+  if (__prismPeekCard) {
+    __prismPeekCard.remove();
+    __prismPeekCard = null;
+  }
+  var node = document.createElement('div');
+  node.className = 'people-peek';
+  node.dataset.for = String(person.id || '');
+  var banner = document.createElement('div');
+  banner.className = 'people-peek-banner';
+  var look = card && card.banner;
+  var color = (look && /^#[0-9a-fA-F]{6}$/.test(look.color || '')) ? look.color : (person.role === 'teacher' ? '#0d9488' : '#7c3aed');
+  var image = look && typeof prismSafeAvatarUrl === 'function' ? prismSafeAvatarUrl(look.image) : '';
+  banner.style.backgroundColor = color;
+  if (image) {
+    var pic = document.createElement('img');
+    pic.className = 'people-peek-banner-img';
+    pic.alt = '';
+    pic.src = image;
+    banner.appendChild(pic);
+  }
+  node.appendChild(banner);
+  var body = document.createElement('div');
+  body.className = 'people-peek-body';
+  var photo = prismPeekPhoto(anchor);
+  if (photo) {
+    var av = document.createElement('img');
+    av.className = 'people-peek-av';
+    av.alt = '';
+    av.src = photo;
+    body.appendChild(av);
+  } else {
+    var mark = document.createElement('span');
+    mark.className = 'people-peek-av';
+    var who = (card && card.name) || person.name || '?';
+    mark.textContent = String(who).trim().charAt(0).toUpperCase() || '?';
+    body.appendChild(mark);
+  }
+  var name = document.createElement('div');
+  name.className = 'people-peek-name';
+  name.textContent = (card && card.name) || person.name || 'Member';
+  body.appendChild(name);
+  var meta = document.createElement('div');
+  meta.className = 'people-peek-meta';
+  var role = ((card && card.role) || person.role || '') === 'teacher' ? 'Teacher' : 'Student';
+  var section = (card && card.section) || person.section || '';
+  meta.textContent = section ? role + ' · ' + section : role;
+  body.appendChild(meta);
+  var bio = document.createElement('div');
+  bio.className = 'people-peek-bio';
+  var said = prismPeekClip(card && card.bio);
+  bio.textContent = said || (card ? 'No bio yet.' : 'Please wait');
+  if (!said) bio.classList.add('is-empty');
+  body.appendChild(bio);
+  node.appendChild(body);
+  node.addEventListener('mouseenter', prismCancelPeekHide);
+  node.addEventListener('mouseleave', function () {
+    if (__prismPeekReplacing) return;
+    prismSchedulePeekHide();
+  });
+  document.body.appendChild(node);
+  __prismPeekCard = node;
+  prismPlacePeoplePeek(anchor);
+  __prismPeekReplacing = false;
+}
+
+function prismShowPeoplePeek(anchor, person) {
+  if (!anchor || !person || !person.id) return;
+  prismWatchPeoplePeek();
+  var token = ++__prismPeekToken;
+  var cached = __prismPeekCache[String(person.id)];
+  if (cached) {
+    prismPaintPeoplePeek(anchor, person, cached);
+    return;
+  }
+  prismPaintPeoplePeek(anchor, person, null);
+  var id = String(person.id);
+  if (typeof PrismProfile === 'undefined' || !PrismProfile.peek) return;
+  PrismProfile.peek(id).then(function (card) {
+    if (!card) return;
+    __prismPeekCache[id] = card;
+    if (token !== __prismPeekToken) return;
+    prismPaintPeoplePeek(anchor, person, card);
+  }).catch(function () {
+    if (token !== __prismPeekToken) return;
+    var bio = __prismPeekCard && __prismPeekCard.querySelector('.people-peek-bio');
+    if (bio) bio.textContent = 'Profile is unavailable.';
+  });
+}
+
+function prismBindPeoplePeek(el, person) {
+  if (!el || !person || !person.id || el.dataset.peekBound === '1') return;
+  el.dataset.peekBound = '1';
+  var timer = 0;
+  el.addEventListener('mouseenter', function () {
+    prismCancelPeekHide();
+    clearTimeout(timer);
+    timer = setTimeout(function () { prismShowPeoplePeek(el, person); }, 160);
+  });
+  el.addEventListener('mouseleave', function () {
+    clearTimeout(timer);
+    prismSchedulePeekHide();
+  });
+  el.addEventListener('click', function (ev) {
+    if (!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) return;
+    ev.preventDefault();
+    clearTimeout(timer);
+    if (__prismPeekCard && __prismPeekCard.dataset.for === String(person.id)) {
+      prismHidePeoplePeek();
+      return;
+    }
+    prismShowPeoplePeek(el, person);
+  });
 }
 
 function prismCoverKey(id) {

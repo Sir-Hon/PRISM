@@ -84,6 +84,67 @@ if ($method === 'POST' && $action === 'save_banner') {
 //  PROFILE
 // ══════════════════════════════════════════════════════
 
+function prism_shares_class_with(PDO $db, string $viewerId, string $targetId): bool {
+    if ($viewerId === '' || $targetId === '') return false;
+    $same = $db->prepare(
+        'SELECT 1 FROM enrollments a
+         JOIN enrollments b ON a.class_id = b.class_id
+         WHERE a.student_id = ? AND b.student_id = ?
+         LIMIT 1'
+    );
+    $same->execute([$viewerId, $targetId]);
+    if ($same->fetch()) return true;
+    $teach = $db->prepare(
+        'SELECT 1 FROM classes c
+         JOIN enrollments e ON e.class_id = c.id
+         WHERE (c.teacher_id = ? AND e.student_id = ?)
+            OR (c.teacher_id = ? AND e.student_id = ?)
+         LIMIT 1'
+    );
+    $teach->execute([$viewerId, $targetId, $targetId, $viewerId]);
+    return (bool) $teach->fetch();
+}
+
+if ($action === 'peek') {
+    $uid = trim((string) ($_GET['user_id'] ?? ''));
+    if ($uid === '') fail('Missing person', 400);
+    $self = (string) $user['id'] === $uid;
+    $admin = ($user['role'] ?? '') === 'admin';
+    if (!$self && !$admin && !prism_shares_class_with($db, (string) $user['id'], $uid)) {
+        fail('Forbidden', 403);
+    }
+    $stmt = $db->prepare('SELECT id, name, role, section, bio FROM users WHERE id = ?');
+    $stmt->execute([$uid]);
+    $row = $stmt->fetch();
+    if (!$row) fail('Not found', 404);
+    $banner = null;
+    if (prism_ensure_user_banners($db)) {
+        $b = $db->prepare('SELECT color, image FROM user_banners WHERE user_id = ? AND scope = ?');
+        $b->execute([$uid, 'greet']);
+        $look = $b->fetch();
+        if ($look) {
+            $color = preg_match('/^#[0-9a-fA-F]{6}$/', (string) $look['color']) ? $look['color'] : '';
+            $image = (string) ($look['image'] ?? '');
+            if (!preg_match('#^data:image/(jpeg|png|webp);base64,#', $image)) $image = '';
+            if ($color !== '' || $image !== '') $banner = ['color' => $color, 'image' => $image];
+        }
+    }
+    $bio = trim((string) ($row['bio'] ?? ''));
+    if (function_exists('mb_strlen') && mb_strlen($bio) > 280) {
+        $bio = mb_substr($bio, 0, 277) . '...';
+    } elseif (strlen($bio) > 280) {
+        $bio = substr($bio, 0, 277) . '...';
+    }
+    ok(['card' => [
+        'id' => (string) $row['id'],
+        'name' => (string) ($row['name'] ?? ''),
+        'role' => (string) ($row['role'] ?? ''),
+        'section' => (string) ($row['section'] ?? ''),
+        'bio' => $bio,
+        'banner' => $banner,
+    ]]);
+}
+
 if ($action === 'get') {
     $uid = $_GET['user_id'] ?? $user['id'];
     if ($uid === $user['id'] || $user['role'] === 'admin') {

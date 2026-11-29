@@ -361,7 +361,7 @@ function headerFields(data) {
     '<div><label>Name</label><input data-field="name" value="' + sheetEsc(data.name) + '"></div>' +
     '<div><label>Grade &amp; Section</label><input data-field="section" value="' + sheetEsc(data.section) + '"></div>' +
     '<div><label>Subject</label><input data-field="subject" value="' + sheetEsc(data.subject) + '"></div>' +
-    '<div><label>Tracker</label><input data-field="tracker" value="' + sheetEsc(data.tracker) + '"></div>' +
+    '<div><label title="Your own label for this sheet, such as a class-record number. It is saved with this student and is not a grade or an attendance count.">Tracker</label><input data-field="tracker" title="Your own label for this sheet, such as a class-record number." value="' + sheetEsc(data.tracker) + '"></div>' +
     '</div>';
 }
 

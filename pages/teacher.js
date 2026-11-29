@@ -253,10 +253,7 @@ function paintTeacherClassesFromCache() {
   try {
     const cached = JSON.parse(localStorage.getItem('prism_classes_' + TEACHER_ID) || '[]');
     if (!cached.length) return false;
-    CLASSES = cached.map(function (cls) {
-      cls.cover = teacherCardCover(cls);
-      return cls;
-    });
+    CLASSES = cached.slice();
     const savedTab = sessionStorage.getItem('prism_teacher_active_class_id');
     if (savedTab && CLASSES.find(c => c.id === savedTab)) activeClassId = savedTab;
     else activeClassId = CLASSES[0].id;
@@ -267,7 +264,7 @@ function paintTeacherClassesFromCache() {
       if (typeof initSidebar === 'function') initSidebar('home');
     };
     paint();
-    if (typeof prismLoadClassCovers === 'function') prismLoadClassCovers(CLASSES, paint);
+    if (typeof prismLoadClassCovers === 'function') prismLoadClassCovers(CLASSES, applyTeacherCardCover);
     return true;
   } catch (e) {
     return false;
@@ -275,22 +272,20 @@ function paintTeacherClassesFromCache() {
 }
 
 async function loadClasses() {
+  var painted = paintTeacherClassesFromCache();
   var grid = document.getElementById('classes-grid');
-  if (typeof prismShowWait === 'function') prismShowWait(grid);
-  var settle = typeof prismPageSettle === 'function' ? prismPageSettle(720) : Promise.resolve();
+  if (!painted && typeof prismShowWait === 'function') prismShowWait(grid);
   try {
-    var loaded = await Promise.all([PrismClasses.getMyClasses(), settle]);
-    CLASSES = loaded[0];
+    CLASSES = await PrismClasses.getMyClasses();
     const idx = {};
     CLASSES.forEach(cls => { if(cls.code) idx[cls.code] = { classId:cls.id, teacherId:cls.teacher_id||TEACHER_ID, subject:cls.subject }; });
     saveCodeIndex(idx);
     persistTeacherClassesLocal();
     classPaintGen++;
     renderClassGrid();
-    if (typeof prismLoadClassCovers === 'function') prismLoadClassCovers(CLASSES, function () { renderClassGrid(); });
+    if (typeof prismLoadClassCovers === 'function') prismLoadClassCovers(CLASSES, applyTeacherCardCover);
   } catch(e) {
     console.error('loadClasses:', e);
-    try { await settle; } catch (e2) {}
     if (!CLASSES.length) paintTeacherClassesFromCache();
     if (!CLASSES.length) CLASSES = [];
   }
@@ -308,10 +303,8 @@ async function loadClasses() {
     else if (!activeClassId || !CLASSES.find(c=>c.id===activeClassId)) activeClassId = CLASSES[0].id;
   }
   try { sessionStorage.setItem('prism_teacher_active_class_id', activeClassId); } catch (e) {}
-  renderClassGrid();
   if (typeof initSidebar === 'function') initSidebar('home');
   if (typeof markSidebarClassActive === 'function') markSidebarClassActive(activeClassId);
-  renderClassGrid();
 }
 
 async function onTeacherClassChange(id) {
@@ -397,17 +390,18 @@ function renderClassGrid() {
   }
   CLASSES.forEach(function (cls) {
     const color = /^#[0-9a-fA-F]{3,8}$/.test(String(cls.color || '')) ? cls.color : '#0d9488';
-    const cover = teacherCardCover(cls);
-    const n = parseInt(cls.student_count, 10) || getStudents(cls.id).length || 0;
+    const n = parseInt(cls.student_count, 10);
+    const count = isFinite(n) ? n : 0;
     const card = document.createElement('div');
     card.className = 'gc-card gc-card-edit';
+    card.setAttribute('data-class-id', String(cls.id || '').replace(/[^A-Za-z0-9_-]/g, ''));
     card.innerHTML = '<div class="gc-card-top"><div class="gc-card-title"></div></div>'
       + '<div class="gc-card-body"><div class="gc-meta"></div><button type="button" class="gc-del">Delete</button></div>';
     var top = card.querySelector('.gc-card-top');
     card.querySelector('.gc-card-title').textContent = cls.subject || 'Subject';
     if (typeof prismBannerMount === 'function') {
       prismBannerMount(top, 'card-' + cls.id, {
-        saved: { color: color, image: cover },
+        saved: { color: color },
         onSave: function (next) { return saveSubjectCard(cls, next); }
       });
       var custom = top.querySelector('.banner-custom');
@@ -415,7 +409,7 @@ function renderClassGrid() {
     } else {
       top.style.background = color;
     }
-    card.querySelector('.gc-meta').textContent = (cls.code ? cls.code + ' · ' : '') + n + ' student' + (n === 1 ? '' : 's');
+    card.querySelector('.gc-meta').textContent = (cls.code ? cls.code + ' · ' : '') + count + ' student' + (count === 1 ? '' : 's');
     card.addEventListener('click', function () {
       window.location.href = 'teacher-class.html?class=' + encodeURIComponent(cls.id);
     });
@@ -427,6 +421,25 @@ function renderClassGrid() {
     });
     grid.appendChild(card);
   });
+  var shown = CLASSES.slice();
+  requestAnimationFrame(function () {
+    shown.forEach(function (cls) {
+      var cover = teacherCardCover(cls);
+      if (cover) applyTeacherCardCover(cls, cover);
+    });
+  });
+}
+
+function applyTeacherCardCover(cls, cover) {
+  if (!cls) return;
+  var id = String(cls.id || '').replace(/[^A-Za-z0-9_-]/g, '');
+  if (!id) return;
+  var top = document.querySelector('#classes-grid .gc-card[data-class-id="' + id + '"] .gc-card-top');
+  if (!top) return;
+  var color = /^#[0-9a-fA-F]{3,8}$/.test(String(cls.color || '')) ? cls.color : '#0d9488';
+  var image = cover || teacherCardCover(cls);
+  if (!image || typeof prismBannerApply !== 'function') return;
+  prismBannerApply(top, { color: color, image: image });
 }
 
 function toggleCreateSubject() {

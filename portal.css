@@ -1496,3 +1496,92 @@ html[data-theme="dark"] .work-gate select {
   color:#f5f3ff;
   border-color:#5b4b86;
 }
+
+.people-peek {
+  position: fixed;
+  z-index: 80;
+  width: min(16.5rem, calc(100vw - 1.25rem));
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(255, 252, 255, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 12px 28px rgba(28, 16, 48, 0.16);
+  color: #1c1430;
+  pointer-events: auto;
+}
+.people-peek-banner {
+  position: relative;
+  height: 4.4rem;
+  overflow: hidden;
+}
+.people-peek-banner-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.88;
+}
+.people-peek-body {
+  position: relative;
+  padding: 1.15rem .9rem .85rem;
+}
+.people-peek-av {
+  position: absolute;
+  top: -1.15rem;
+  left: .85rem;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  background: rgba(237, 233, 254, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: .85rem;
+  color: #5b21b6;
+}
+.people-peek-name {
+  font-weight: 800;
+  font-size: .92rem;
+  line-height: 1.25;
+  padding-left: 2.55rem;
+}
+.people-peek-meta {
+  margin-top: .15rem;
+  padding-left: 2.55rem;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: rgba(92, 70, 130, 0.9);
+}
+.people-peek-bio {
+  margin-top: .55rem;
+  font-size: .8rem;
+  line-height: 1.45;
+  color: rgba(40, 32, 58, 0.92);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.people-peek-bio.is-empty { color: rgba(107, 114, 128, 0.95); }
+html[data-theme="dark"] .people-peek {
+  background: rgba(22, 16, 34, 0.74);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f4f1fb;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+}
+html[data-theme="dark"] .people-peek-av {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(46, 16, 101, 0.85);
+  color: #ede9fe;
+}
+html[data-theme="dark"] .people-peek-meta { color: rgba(221, 214, 254, 0.9); }
+html[data-theme="dark"] .people-peek-bio { color: rgba(243, 244, 246, 0.92); }
+html[data-theme="dark"] .people-peek-bio.is-empty { color: rgba(156, 163, 175, 0.95); }
