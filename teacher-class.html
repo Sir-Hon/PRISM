@@ -6,7 +6,7 @@
   <script>(function(){var dark=false,hold=true;try{dark=localStorage.getItem('prism_theme')==='dark';}catch(e){}try{var on=sessionStorage.getItem('prism_tab_on')==='1';var left=parseInt(sessionStorage.getItem('prism_left_at')||'0',10)||0;var live=on&&(!left||(Date.now()-left)<60000);var remember=localStorage.getItem('prism_remember')==='1';if(live||remember)hold=false;}catch(e2){}if(dark)document.documentElement.setAttribute('data-theme','dark');if(hold)document.documentElement.classList.add('prism-gate');})();</script>
   <style>html.prism-gate{background:#f4f2fb}html[data-theme="dark"].prism-gate{background:#0c0e16}html.prism-gate body{display:none !important}</style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>PRISM � Subject workspace</title>
+  <title>PRISM - Subject workspace</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
   <link rel="stylesheet" href="portal.css?v=35"/>
   <script src="portal-mobile.js?v=4" defer></script>
@@ -35,13 +35,13 @@
     .stat-card .sv { font-family:'DM Sans',sans-serif; font-size:1.9rem; font-weight:800; color:var(--t); }
     .stat-card .sl { font-size:.78rem; color:#9ca3af; font-weight:600; margin-top:2px; }
 
-    /* TOP TABS � classes */
+    /* TOP TABS  classes */
     .class-tabs { display:flex; gap:.35rem; background:#fff; border-radius:14px; padding:.38rem; box-shadow:0 4px 24px rgba(16,185,129,.10); margin-bottom:1.5rem; flex-wrap:wrap; overflow-x:auto; }
     .class-tab { padding:.5rem 1.1rem; border-radius:10px; font-size:.88rem; font-weight:600; cursor:pointer; border:none; background:none; color:#6b7280; font-family:'DM Sans',sans-serif; transition:all .15s; white-space:nowrap; }
     .class-tab:hover:not(.active) { background:var(--t-light); color:var(--t-dark); }
     .class-tab.active { background:color-mix(in srgb, var(--t) 68%, #000); color:#fff; -webkit-text-fill-color:#fff; }
 
-    /* SUB TABS � within a class */
+    /* SUB TABS  within a class */
     .sub-tabs { display:flex; gap:.25rem; margin-bottom:.75rem; border-bottom:2px solid #f0fdf4; padding-bottom:.35rem; flex-wrap:wrap; }
     .sub-pick { display:none; }
     .sub-tab { padding:.45rem 1rem; border-radius:8px 8px 0 0; font-size:.88rem; font-weight:600; cursor:pointer; border:none; background:none; color:#9ca3af; font-family:'DM Sans',sans-serif; transition:all .15s; }
@@ -336,14 +336,17 @@
     .mat-thumb { width:40px; height:40px; object-fit:cover; border-radius:10px; border:1px solid #d1fae5; flex-shrink:0; background:#fff; }
 
     .gc-grid { display:flex; flex-wrap:wrap; gap:1rem; }
-    .gc-card { width:220px; max-width:100%; background:#fff; border:1px solid #e0e0e0; border-radius:8px; overflow:hidden; cursor:pointer; display:flex; flex-direction:column; text-align:left; padding:0; font-family:'DM Sans',sans-serif; color:inherit; }
+    .gc-card { width:220px; max-width:100%; background:#fff; border:1px solid #e0e0e0; border-radius:8px; overflow:hidden; cursor:pointer; display:flex; flex-direction:column; text-align:left; padding:0; font-family:'DM Sans',sans-serif; color:inherit; position:relative; }
+    .gc-card.gc-card-edit { overflow:visible; }
     .gc-card:hover { box-shadow:0 1px 3px rgba(60,64,67,.3); }
-    .gc-card-top { height:78px; padding:.75rem .85rem; display:flex; align-items:flex-end; }
+    .gc-card-top { height:78px; padding:.75rem .85rem; display:flex; align-items:flex-end; border-radius:8px 8px 0 0; position:relative; }
     .gc-card-title { color:#fff; font-size:.98rem; font-weight:700; line-height:1.25; }
     .gc-card-body { padding:.7rem .85rem .8rem; }
     .gc-meta { font-size:.75rem; color:#5f6368; }
     .gc-empty { color:#5f6368; font-size:.92rem; padding:1.5rem 0; }
-    .sheet-back, .browse-back { border:none; background:none; color:#7c3aed; font-weight:800; cursor:pointer; font-family:'DM Sans',sans-serif; font-size:.82rem; padding:0; }
+    .sheet-back, .browse-back { border:none; background:none; color:#7c3aed; font-weight:800; cursor:pointer; font-family:'DM Sans',sans-serif; font-size:.82rem; padding:0; display:inline-flex; align-items:center; gap:.35rem; margin:0 0 .85rem; }
+    .submit-light { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:.45rem; background:#c4c4c4; box-shadow:0 0 0 3px rgba(196,196,196,.45); vertical-align:middle; }
+    .submit-light.on { background:#22c55e; box-shadow:0 0 0 3px rgba(34,197,94,.28); }
     .sheet-bar .sheet-back { margin:0; }
     .browse-title { font-family:'DM Sans',sans-serif; font-size:1.15rem; font-weight:800; margin:0 0 .8rem; color:#16132b; }
     .type-picks, .activity-picks { display:flex; flex-wrap:wrap; gap:.5rem; }
@@ -357,6 +360,8 @@
     html[data-theme="dark"] .gc-meta, html[data-theme="dark"] .gc-empty { color:#d1d5db; }
     @media(max-width:640px){ .gc-card{ width:100%; } }
     .sheet-bar { display:flex; align-items:center; gap:.75rem; flex-wrap:wrap; margin-bottom:1rem; }
+    .qg-student-nav { margin:0; flex:1; min-width:0; }
+    .qg-student-nav h3 { margin:0; font-size:1rem; }
     .sheet-nav { width:36px; height:36px; border-radius:50%; border:1.5px solid var(--t-light, #ddd6fe); background:#fff; color:var(--t, #7c3aed); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; padding:0; flex-shrink:0; }
     .sheet-nav:hover:not(:disabled) { background:var(--t, #7c3aed); color:#fff; }
     .sheet-nav:disabled { opacity:.35; cursor:default; }
@@ -481,7 +486,6 @@
     .asgn-pair { display:grid; grid-template-columns:1fr 1fr; gap:.9rem; margin-bottom:.9rem; }
     @media(max-width:900px){ .sheet-grid { grid-template-columns:1fr; } .paper-head { grid-template-columns:1fr 1fr; } }
     @media(max-width:1023px){
-      .tc-back { display:none; }
       .tc-topbar .topbar-name { display:none; }
     }
     @media(max-width:640px){
@@ -572,7 +576,7 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=53"></script>
+<script src="api.js?v=54"></script>
 <script src="script.js?v=24"></script>
 <script src="portal-sidebar.js?v=31"></script>
 <div class="topbar tc-topbar">
@@ -580,7 +584,7 @@
   <div class="tc-bar-class">
     <a class="tc-back" href="teacher.html" aria-label="Back to classes"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>
     <span class="tc-gem" id="tc-class-gem"></span>
-    <h1 id="tc-subject-title"><span class="prism-wait tc-title-wait" role="status" aria-label="Loading"></span></h1>
+    <h1 id="tc-subject-title"><span class="prism-wait tc-title-wait" role="status" aria-label="Please wait"></span></h1>
     <span class="tc-code" id="tc-code-text"></span>
     <span class="tc-tip">
       <button type="button" class="tc-icon-btn" id="tc-copy-btn" aria-label="Copy code"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
@@ -637,6 +641,9 @@
         <button type="button" class="sub-tab" data-sub="people" onclick="switchSub('people',this)">People</button>
       </div>
       <div class="sub-panel" id="sub-announcements">
+        <div id="ann-sections"></div>
+        <div id="ann-body" hidden>
+        <button type="button" class="browse-back" onclick="backToSections()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Sections</span></button>
         <div class="t-card" style="margin-bottom:1.2rem;">
           <div class="t-card-title">Announcements</div>
           <textarea class="composer" id="stream-text" placeholder="Write an announcement for this class"></textarea>
@@ -651,8 +658,12 @@
           </label>
         </div>
         <div id="stream-feed"></div>
+        </div>
       </div>
       <div class="sub-panel active" id="sub-classwork">
+        <div id="classwork-sections"></div>
+        <div id="classwork-body" hidden>
+        <button type="button" class="browse-back" onclick="backToSections()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Sections</span></button>
         <div class="cw-bar">
           <label class="cw-filter">Filter
             <select id="cw-filter" onchange="renderClasswork()">
@@ -779,15 +790,20 @@
         </div>
         </div>
         <div id="classwork-list"></div>
+        </div>
       </div>
 
       <div class="sub-panel" id="sub-quizzes">
+        <div id="quiz-sections"></div>
+        <div id="quiz-body" hidden>
+        <button type="button" class="browse-back" onclick="backToSections()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Sections</span></button>
         <iframe id="class-quiz-frame" title="Quizzes for this class" style="width:100%;height:640px;border:0;background:transparent;display:block;overflow:hidden;"></iframe>
+        </div>
       </div>
       <div class="sub-panel" id="sub-grades">
         <div id="grades-browse"></div>
         <div class="t-card" id="grades-work" hidden>
-          <button type="button" class="browse-back" id="grades-back" onclick="QG_back()">Activities</button>
+          <button type="button" class="browse-back" id="grades-back" onclick="QG_back()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Activities</span></button>
           <div class="t-card-title" id="grade-title">Grades</div>
           <p class="qg-empty" id="grade-lead" style="margin-top:0;">Open a student to review the score.</p>
           <div class="qg-filters">
@@ -811,13 +827,17 @@
         </div>
       </div>
       <div class="sub-panel" id="sub-people">
+        <div id="people-sections"></div>
+        <div id="people-body" hidden>
+        <button type="button" class="browse-back" onclick="backToSections()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Sections</span></button>
         <div id="people-list"></div>
+        </div>
       </div>
       <div class="sub-panel" id="sub-records">
         <div id="records-browse"></div>
         <div id="records-sheet" hidden>
         <div class="sheet-bar" id="sheet-bar">
-          <button type="button" class="sheet-back" onclick="backToRecordStudents()">Students</button>
+          <button type="button" class="sheet-back" onclick="backToRecordStudents()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Students</span></button>
           <button type="button" class="sheet-nav" id="sheet-prev" onclick="stepSheetStudent(-1)" aria-label="Previous student" title="Previous student"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
           <label for="sheet-student">Student</label>
           <select id="sheet-student" onchange="onSheetStudentChange()"></select>
@@ -837,8 +857,8 @@
   </main>
 </div>
 
-<script src="pages/teacher-class.js?v=48"></script>
-<script src="pages/quizgrades.js?v=8"></script>
+<script src="pages/teacher-class.js?v=50"></script>
+<script src="pages/quizgrades.js?v=10"></script>
 <script src="pages/sheets.js?v=13"></script>
 </body>
 </html>

@@ -1388,9 +1388,15 @@ const PrismNotebooks = {
 };
 
 const PrismQuizzes = {
-  async get(class_id) {
-    const data = await apiGet('quizzes', 'get', { class_id });
+  async get(class_id, opts) {
+    const params = { class_id: class_id };
+    if (opts && opts.brief) params.brief = '1';
+    const data = await apiGet('quizzes', 'get', params);
     return data.quizzes || [];
+  },
+  async getOne(id) {
+    const data = await apiGet('quizzes', 'get', { id: id });
+    return data.quiz || null;
   },
   async getMine(opts) {
     const params = (opts && opts.brief) ? { brief: '1' } : {};

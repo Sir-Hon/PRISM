@@ -58,10 +58,17 @@ function qmDraftPayload(d) {
 async function syncQuizzesFromApiForClass(classId) {
   if (!classId || !TEACHER_ID) return;
   try {
-    var list = await PrismQuizzes.get(classId);
+    var list = await PrismQuizzes.get(classId, { brief: true });
     var apiIds = new Set((list || []).map(function (r) { return String(r.id); }));
-    var mapped = (list || []).map(function (q) { return mapApiQuizRowToLocal(q, classId); });
     var all = getQuizzes();
+    var prevQuiz = {};
+    all.forEach(function (q) { prevQuiz[String(q.id)] = q; });
+    var mapped = (list || []).map(function (q) {
+      var row = mapApiQuizRowToLocal(q, classId);
+      var old = prevQuiz[String(row.id)];
+      if (!(row.questions || []).length && old && (old.questions || []).length) row.questions = old.questions;
+      return row;
+    });
     var otherClasses = all.filter(function (q) { return !qmQuizBelongsToClass(q, classId); });
     var localSame = all.filter(function (q) { return qmQuizBelongsToClass(q, classId); });
     var keepLocal = localSame.filter(function (q) {
@@ -83,6 +90,7 @@ function savePosts(p)    { localStorage.setItem('prism_teacher_posts', JSON.stri
 
 var activeClassId = null;
 var activeQmTargetSection = '__all__';
+var qmSectionLocked = false;
 /** __all__ or quiz id — saved list filter (per class in sessionStorage) */
 var qmQuizViewFilter = '__all__';
 var CLASSES = [];
@@ -124,6 +132,11 @@ function qmItemMatchesSection(it) {
 function renderQmSectionPills() {
   var wrap = document.getElementById('qm-section-pills-wrap');
   if (!wrap || !activeClassId) return;
+  if (qmSectionLocked) {
+    wrap.style.display = 'none';
+    wrap.innerHTML = '';
+    return;
+  }
   var secs = qmUniqueSections(activeClassId);
   if (activeQmTargetSection !== '__all__' && secs.indexOf(activeQmTargetSection) < 0) {
     secs = secs.concat([activeQmTargetSection]).sort();
@@ -980,17 +993,9 @@ function openDraft(id){ openQuizEditor(id); }
 async function openQuizEditor(id){
   var quiz=getQuizzes().find(function(q){ return String(q.id)===String(id); });
   if(!quiz) return;
-  if(!(quiz.questions||[]).length && activeClassId){
-    try{
-      var rows=await PrismQuizzes.get(activeClassId);
-      var fresh=(rows||[]).map(function(row){ return mapApiQuizRowToLocal(row, activeClassId); }).find(function(row){ return String(row.id)===String(id); });
-      if(fresh){
-        quiz=fresh;
-        var all=getQuizzes().filter(function(item){ return String(item.id)!==String(id); });
-        all.push(fresh);
-        saveQuizzes(all);
-      }
-    }catch(e){}
+  if(!(quiz.questions||[]).length){
+    var fresh = await quizWithQuestions(id);
+    if (fresh) quiz = fresh;
   }
   editingQuizId=quiz.id;
   editingWasPublished=!!quiz.published;
@@ -1122,6 +1127,7 @@ function renderSavedQuizzes(){
         <div class="sq-copy"><div class="sq-title">${q.title}</div><div class="sq-meta">${(q.questions||[]).filter(function(item){ return item.type!=='part'; }).length}Q · ${q.totalPoints||0}pts${secLab}${closedLab} · ${q.published?'<span style="color:#10b981;">Published</span>':'<span style="color:#9ca3af;">Draft</span>'}</div></div>
       </div>
       <div class="sq-actions">
+        <button type="button" class="sq-edit sq-send" title="Send to another class" aria-label="Send to another class" onclick="sendQuizToClass(${qid})">Send</button>
         <button type="button" class="sq-edit" title="Edit" aria-label="Edit" onclick="openQuizEditor(${qid})"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
         <button type="button" class="sq-del-btn" onclick="deleteQuiz(${qid})" title="Remove this quiz">Delete</button>
       </div>
@@ -1145,6 +1151,122 @@ window.__prismAfterWorkGate = function (kind, id, res) {
     if (fresh) paintQuizGate(fresh);
   }
 };
+
+async function quizWithQuestions(id) {
+  var quiz = getQuizzes().find(function (q) { return String(q.id) === String(id); });
+  if (!quiz) return null;
+  if ((quiz.questions || []).length || typeof PrismQuizzes === 'undefined' || !PrismQuizzes.getOne) return quiz;
+  try {
+    var full = await PrismQuizzes.getOne(id);
+    if (!full) return quiz;
+    var fresh = mapApiQuizRowToLocal(full, quiz.classId || activeClassId);
+    var all = getQuizzes().filter(function (item) { return String(item.id) !== String(id); });
+    all.push(fresh);
+    saveQuizzes(all);
+    return fresh;
+  } catch (e) {
+    return quiz;
+  }
+}
+async function sendQuizToClass(id) {
+  var quiz = await quizWithQuestions(id);
+  if (!quiz) return;
+  var existing = document.getElementById('quiz-send-modal');
+  if (existing) existing.remove();
+  var modal = document.createElement('div');
+  modal.id = 'quiz-send-modal';
+  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem;';
+  var sheet = document.createElement('div');
+  sheet.className = 'grade-sheet';
+  sheet.style.maxWidth = '420px';
+  sheet.innerHTML = '<h3>Send to another class</h3><p class="sub"></p><label class="sub">Class<br><select id="quiz-send-class"></select></label><label class="sub" style="display:block;margin-top:.7rem;">Section<br><select id="quiz-send-section"></select></label><div style="display:flex;gap:.5rem;margin-top:1rem;"><button type="button" id="quiz-send-go" class="t-btn">Send a copy</button><button type="button" id="quiz-send-cancel">Cancel</button></div><p class="sub" id="quiz-send-note"></p>';
+  sheet.querySelector('p').textContent = quiz.title || 'Quiz';
+  modal.appendChild(sheet);
+  document.body.appendChild(modal);
+  var classSel = sheet.querySelector('#quiz-send-class');
+  var secSel = sheet.querySelector('#quiz-send-section');
+  CLASSES.forEach(function (cls) {
+    var opt = document.createElement('option');
+    opt.value = cls.id;
+    var here = String(cls.id) === String(activeClassId);
+    opt.textContent = (cls.subject || 'Class') + (here ? ' (this class)' : '');
+    classSel.appendChild(opt);
+  });
+  var otherClass = CLASSES.filter(function (cls) { return String(cls.id) !== String(activeClassId); })[0];
+  if (otherClass) classSel.value = otherClass.id;
+  async function fillSections() {
+    var cid = classSel.value;
+    secSel.innerHTML = '';
+    var allOpt = document.createElement('option');
+    allOpt.value = '';
+    allOpt.textContent = 'Whole class';
+    secSel.appendChild(allOpt);
+    var secs = qmUniqueSections(cid);
+    if (!secs.length && cid && typeof PrismClasses !== 'undefined') {
+      try {
+        var studs = await PrismClasses.getStudents(cid);
+        localStorage.setItem('prism_students_' + cid, JSON.stringify((studs || []).map(function (s) {
+          return { id: s.id, name: s.name, section: s.section || '' };
+        })));
+        secs = qmUniqueSections(cid);
+      } catch (e) {}
+    }
+    secs.forEach(function (sec) {
+      var opt = document.createElement('option');
+      opt.value = sec;
+      opt.textContent = sec;
+      secSel.appendChild(opt);
+    });
+  }
+  classSel.onchange = fillSections;
+  fillSections();
+  sheet.querySelector('#quiz-send-cancel').onclick = function () { modal.remove(); };
+  modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
+  sheet.querySelector('#quiz-send-go').onclick = async function () {
+    var dest = classSel.value;
+    if (!dest) return;
+    var section = secSel.value || '';
+    var btn = sheet.querySelector('#quiz-send-go');
+    btn.disabled = true;
+    try {
+      var saved = await PrismQuizzes.save({
+        id: 'qz' + Date.now(),
+        class_id: dest,
+        target_section: section,
+        title: quiz.title,
+        type: quiz.type || 'quiz',
+        instructions: quiz.instructions || '',
+        time: quiz.time || 0,
+        due: '',
+        due_time: '',
+        attempts: parseInt(quiz.attempts, 10) || 1,
+        shuffle: quiz.shuffle === 'no' ? 'no' : 'yes',
+        reveal: quiz.reveal || 'submit',
+        allow_skip: quiz.allowSkip ? 1 : 0,
+        questions: quiz.questions || [],
+        totalPoints: quiz.totalPoints || 0,
+        published: false
+      });
+      var copy = Object.assign({}, quiz, {
+        id: saved.id || ('qz' + Date.now()),
+        classId: dest,
+        target_section: section,
+        published: false,
+        due: '',
+        due_time: ''
+      });
+      var all = getQuizzes().filter(function (item) { return String(item.id) !== String(copy.id); });
+      all.push(copy);
+      saveQuizzes(all);
+      var destName = (CLASSES.find(function (cls) { return String(cls.id) === String(dest); }) || {}).subject || 'that class';
+      sheet.querySelector('#quiz-send-note').textContent = 'Saved in ' + destName + '. Open that class to publish it.';
+      btn.disabled = false;
+    } catch (err) {
+      sheet.querySelector('#quiz-send-note').textContent = (err && err.message) || 'Could not send this quiz.';
+      btn.disabled = false;
+    }
+  };
+}
 
 async function deleteQuiz(id){
   if(!confirm('Delete this quiz? Students will no longer see it.'))return;
@@ -1231,13 +1353,6 @@ window.addEventListener('DOMContentLoaded', async function(){
       return { id:c.id, subject:c.subject, color:c.color||'#7c3aed', code:c.code, teacher_id:c.teacher_id||TEACHER_ID };
     });
     localStorage.setItem('prism_classes_'+TEACHER_ID, JSON.stringify(normalized));
-    await Promise.all(normalized.map(function(cls) {
-      return PrismClasses.getStudents(cls.id).then(function(studs) {
-        localStorage.setItem('prism_students_'+cls.id, JSON.stringify(
-          (studs||[]).map(function(s){ return typeof prismMapStudentRow==='function'?prismMapStudentRow(s):{ id:s.id, name:s.name, section:s.section||'', avatar:s.avatar||'' }; })
-        ));
-      }).catch(function() {});
-    }));
   } catch(e) { console.warn('quizmaker class sync', e); }
   CLASSES = getClasses();
   const sel = document.getElementById('class-select');
@@ -1265,7 +1380,18 @@ window.addEventListener('DOMContentLoaded', async function(){
   else activeClassId = CLASSES[0].id;
   sel.value = activeClassId;
   try { sessionStorage.setItem('prism_teacher_active_class_id', activeClassId); } catch (e) {}
-  qmLoadTargetSection(activeClassId);
+  if (params.has('section')) {
+    qmSectionLocked = true;
+    activeQmTargetSection = params.get('section') || '';
+  } else {
+    qmLoadTargetSection(activeClassId);
+  }
+  try {
+    var studs = await PrismClasses.getStudents(activeClassId);
+    localStorage.setItem('prism_students_' + activeClassId, JSON.stringify(
+      (studs || []).map(function (s) { return typeof prismMapStudentRow === 'function' ? prismMapStudentRow(s) : { id: s.id, name: s.name, section: s.section || '', avatar: s.avatar || '' }; })
+    ));
+  } catch (eStud) {}
   loadQmQuizViewFilter();
   await syncQuizzesFromApiForClass(activeClassId);
   updateQuizScopeBanner();

@@ -6,7 +6,7 @@
   <script>(function(){var dark=false,hold=true;try{dark=localStorage.getItem('prism_theme')==='dark';}catch(e){}try{var on=sessionStorage.getItem('prism_tab_on')==='1';var left=parseInt(sessionStorage.getItem('prism_left_at')||'0',10)||0;var live=on&&(!left||(Date.now()-left)<60000);var remember=localStorage.getItem('prism_remember')==='1';if(live||remember)hold=false;}catch(e2){}if(dark)document.documentElement.setAttribute('data-theme','dark');if(hold)document.documentElement.classList.add('prism-gate');})();</script>
   <style>html.prism-gate{background:#f4f2fb}html[data-theme="dark"].prism-gate{background:#0c0e16}html.prism-gate body{display:none !important}</style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>PRISM � Notes</title>
+  <title>PRISM - Notes</title>
   <link rel="icon" type="image/png" href="icon-dog.png"/>
   <link rel="stylesheet" href="portal.css?v=35"/>
   <script src="portal-mobile.js?v=4" defer></script>
@@ -142,7 +142,7 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=53"></script>
+<script src="api.js?v=54"></script>
 <script src="script.js?v=24"></script>
 <script src="portal-sidebar.js?v=31"></script>
 <div class="topbar">
@@ -180,7 +180,7 @@
 
     <div class="notes-editor-wrap" id="notes-editor-wrap">
       <div class="editor-topbar" id="editor-topbar">
-        <button type="button" id="editor-back-btn" onclick="editorBack()" style="background:#f0ecff;border:none;border-radius:9px;padding:0.42rem 0.9rem;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:0.88rem;color:#6b7280;">&larr; Back</button>
+        <button type="button" id="editor-back-btn" onclick="editorBack()" style="background:#f0ecff;border:none;border-radius:9px;padding:0.42rem 0.9rem;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:0.88rem;color:#6b7280;display:inline-flex;align-items:center;gap:.3rem;"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span>Back</span></button>
         <span class="nb-badge" id="editor-nb-badge"></span>
         <span style="flex:1"></span>
         <span id="autosave-label" style="font-size:0.78rem;color:#c4b5fd;font-family:'DM Sans',sans-serif;"></span>
@@ -193,13 +193,13 @@
         <div class="note-editor-panel" id="note-editor-panel">
           <div class="empty-editor-msg" id="empty-msg"><span></span>Select a note or create a new one</div>
           <div id="active-note-editor" style="display:none;flex:1;flex-direction:column;">
-            <input class="note-title-input" id="note-title" placeholder="Note title�" oninput="autosave()"/>
+            <input class="note-title-input" id="note-title" placeholder="Note title" oninput="autosave()"/>
             <div class="fmt-bar">
               <button class="fmt-btn" onclick="execFmt('bold')"><b>B</b></button>
               <button class="fmt-btn" onclick="execFmt('italic')"><i>I</i></button>
               <button class="fmt-btn" onclick="execFmt('underline')"><u>U</u></button>
-              <button class="fmt-btn" onclick="execFmt('strikeThrough')">S?</button>
-              <button class="fmt-btn" onclick="execFmt('insertUnorderedList')">� List</button>
+              <button class="fmt-btn" onclick="execFmt('strikeThrough')">S&#x336;</button>
+              <button class="fmt-btn" onclick="execFmt('insertUnorderedList')">List</button>
               <button class="fmt-btn" onclick="execFmt('insertOrderedList')">1. List</button>
               <button class="fmt-btn" onclick="execFmt('justifyLeft')">Left</button>
               <button class="fmt-btn" onclick="execFmt('justifyCenter')">Center</button>
@@ -227,7 +227,7 @@
 <div class="nb-overlay" id="nb-overlay">
   <div class="nb-modal">
     <h3 id="nb-modal-title">New Notebook</h3>
-    <input type="text" id="nb-name-input" placeholder="Notebook name�" maxlength="40"/>
+    <input type="text" id="nb-name-input" placeholder="Notebook name" maxlength="40"/>
     <div class="section-label-small">Color</div>
     <div class="nb-color-picker" id="nb-color-picker"></div>
     <div class="nb-modal-actions">
@@ -243,6 +243,6 @@
 
 
 
-<script src="pages/notes.js?v=16"></script>
+<script src="pages/notes.js?v=17"></script>
 </body>
 </html>

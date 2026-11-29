@@ -145,13 +145,18 @@ window.addEventListener('DOMContentLoaded', async function() {
       if (typeof prismBannerMount === 'function') prismBannerMount(document.querySelector('.student-hero'), 'greet');
         }
       } catch (e) { console.warn('API session check failed:', e); }
-  try { await loadClassDataFromAPI(); } catch (loadErr) { console.warn('loadClassDataFromAPI failed:', loadErr); }
+  try {
+    if (localStorage.getItem('prism_joined_' + STUDENT_ID)) renderClasses();
+  } catch (eCache) {}
+  var dashJob = loadClassDataFromAPI().then(function () {
+    if (!document.getElementById('class-view-overlay')) renderClasses();
+    renderStats();
+    renderActivity();
+  }).catch(function (loadErr) { console.warn('loadClassDataFromAPI failed:', loadErr); });
   if (window.__prismDashSettle) { try { await window.__prismDashSettle; } catch (eSettle) {} }
       if (typeof initSidebar === 'function') initSidebar('home');
-      if (!document.getElementById('class-view-overlay')) renderClasses();
-      renderStats();
-      renderActivity();
   tryOpenClassFromUrl();
+  try { await dashJob; } catch (eDash) {}
   await Promise.all([
     (async function() {
       try {
@@ -249,12 +254,12 @@ async function loadClassDataFromAPI(force) {
     }
     if (window.__prismDashSettle) await window.__prismDashSettle;
     if (!document.getElementById('class-view-overlay')) renderClasses();
-    await Promise.all([
+    setTimeout(function () {
       Promise.all(classesList.map(function(cls) {
         return syncStudentClassContent(cls.id, { skipSubs: true, skipQuiz: true });
-      })),
-      loadStudentQuizzesOnce()
-    ]);
+      })).then(function () { renderStats(); }).catch(function () {});
+      loadStudentQuizzesOnce().catch(function () {});
+    }, 1200);
     try { sessionStorage.setItem('prism_dash_at_' + STUDENT_ID, String(Date.now())); } catch (e1) {}
   } catch(e) { console.warn('loadClassDataFromAPI failed:', e); }
 }
@@ -600,7 +605,7 @@ function paintClassOverlay(classId, teacherId, subject, color) {
   }
   overlay.innerHTML =
     '<div class="class-view-banner" id="class-view-banner" style="background:linear-gradient(135deg,' + color + ' 0%,' + shadeColor(color,-40) + ' 100%)">'
-    + '<button type="button" class="class-view-back" onclick="closeClassView()" title="Back">\u2190</button>'
+    + '<button type="button" class="class-view-back" onclick="closeClassView()" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>'
     + '<div class="class-view-banner-content">'
     + '<div class="class-view-name">' + prismEscHtml(subject) + '</div>'
     + '<div class="class-view-teacher" style="display:flex;align-items:center;gap:.5rem;opacity:.9;">' + buildTeacherChipInline(teacherId) + '</div>'

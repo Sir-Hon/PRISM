@@ -113,7 +113,14 @@ const NB_COLORS = ['#e74c3c','#6d28d9','#f1c40f','#2ecc71','#1abc9c','#3498db','
     var narrow = window.matchMedia('(max-width: 760px)').matches;
     if (side) side.classList.toggle('note-open', !!activeNoteId);
     document.body.classList.toggle('note-editing', !!activeNbId);
-    if (back) back.textContent = (narrow && activeNoteId) ? '← Notes' : '← Back';
+    if (back) {
+      var label = (narrow && activeNoteId) ? 'Notes' : 'Back';
+      back.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span></span>';
+      back.querySelector('span').textContent = label;
+      back.style.display = 'inline-flex';
+      back.style.alignItems = 'center';
+      back.style.gap = '.3rem';
+    }
   }
 
   function openEditor(nbId){activeNbId=nbId;const nb=notebooks.find(n=>n.id===nbId);document.getElementById('notes-editor-wrap').classList.add('visible');const badge=document.getElementById('editor-nb-badge');badge.textContent=nb.name;badge.style.background=nb.color;renderNoteList();renderNotebooks();if(nb.notes&&nb.notes.length)loadNote(nb.notes[0].id);else clearEditor();}

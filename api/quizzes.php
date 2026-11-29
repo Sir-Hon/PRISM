@@ -65,10 +65,28 @@ function prism_quiz_allow_skip_ready(PDO $db): bool {
 
 // ── GET QUIZZES FOR A CLASS ────────────────────────────
 if ($action === 'get') {
+    $oneId = trim((string) ($_GET['id'] ?? ''));
+    if ($oneId !== '' && ($user['role'] ?? '') === 'teacher') {
+        prism_ensure_work_gate($db, 'quizzes');
+        $stmt = $db->prepare('SELECT * FROM quizzes WHERE id = ? AND teacher_id = ?');
+        $stmt->execute([$oneId, $user['id']]);
+        $row = $stmt->fetch();
+        if (!$row) fail('Quiz not found', 404);
+        ok(['quiz' => $row]);
+    }
     $class_id = $_GET['class_id'] ?? '';
     prism_assert_class_access($db, $user, $class_id);
     prism_ensure_work_gate($db, 'quizzes');
-    if ($user['role'] === 'teacher') {
+    $brief = (string) ($_GET['brief'] ?? '') === '1';
+    if ($user['role'] === 'teacher' && $brief) {
+        $cols = 'id, class_id, teacher_id, title, type, published, time_limit, due_date, attempts, total_points, created_at';
+        foreach (['due_time', 'allow_skip', 'target_section', 'instructions', 'shuffle', 'reveal'] as $col) {
+            if (prism_table_has_column($db, 'quizzes', $col)) $cols .= ', ' . $col;
+        }
+        if (prism_table_has_column($db, 'quizzes', 'closed')) $cols .= ', closed, reopen_json';
+        $stmt = $db->prepare('SELECT ' . $cols . ' FROM quizzes WHERE class_id = ? AND teacher_id = ? ORDER BY created_at DESC');
+        $stmt->execute([$class_id, $user['id']]);
+    } elseif ($user['role'] === 'teacher') {
         $stmt = $db->prepare('SELECT * FROM quizzes WHERE class_id = ? AND teacher_id = ? ORDER BY created_at DESC');
         $stmt->execute([$class_id, $user['id']]);
     } else {

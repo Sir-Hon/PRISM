@@ -52,16 +52,11 @@ function QG_renderBrowse() {
     return;
   }
   browse.innerHTML = '';
-  var back = document.createElement('button');
-  back.type = 'button';
-  back.className = 'browse-back';
-  back.textContent = QG_type ? 'Types' : 'Sections';
-  back.onclick = function () {
+  browse.appendChild(QG_backButton(QG_type ? 'Types' : 'Sections', function () {
     if (QG_type) QG_type = '';
     else QG_section = null;
     QG_renderBrowse();
-  };
-  browse.appendChild(back);
+  }));
   var title = document.createElement('h2');
   title.className = 'browse-title';
   title.textContent = QG_section || 'No section';
@@ -94,7 +89,11 @@ async function QG_listActivities(browse) {
   host.className = 'activity-picks';
   host.innerHTML = '<div class="prism-wait prism-wait-only" role="status" aria-label="Please wait"></div>';
   browse.appendChild(host);
-  try { await QG_open({ listOnly: true }); } catch (e) { /* the list below shows the empty message */ }
+  try { await QG_open({ listOnly: true }); } catch (e) {
+    if (browse.dataset.gradeStamp !== stamp) return;
+    host.innerHTML = '<p class="gc-empty">Could not load this list. Try again.</p>';
+    return;
+  }
   if (browse.dataset.gradeStamp !== stamp) return;
   var rows = QG_isAssignmentType(QG_type) ? (QG_assignments || []) : (QG_quizzes || []);
   if (QG_isAssignmentType(QG_type)) {
@@ -119,7 +118,7 @@ async function QG_listActivities(browse) {
   });
 }
 
-function QG_openActivity(id) {
+async function QG_openActivity(id) {
   var sel = document.getElementById('grade-quiz-select');
   var browse = document.getElementById('grades-browse');
   var work = document.getElementById('grades-work');
@@ -128,16 +127,60 @@ function QG_openActivity(id) {
   if (work) work.hidden = false;
   var pool = QG_isAssignmentType(QG_type) ? QG_assignments : QG_quizzes;
   var item = (pool || []).filter(function (row) { return String(row.id) === String(id); })[0];
+  if (item && !QG_isAssignmentType(QG_type) && !(item.questions || []).length && typeof PrismQuizzes !== 'undefined' && PrismQuizzes.getOne) {
+    try {
+      var full = await PrismQuizzes.getOne(id);
+      if (full) {
+        var qs = full.questions;
+        if (typeof qs === 'string') { try { qs = JSON.parse(qs || '[]'); } catch (e) { qs = []; } }
+        item.questions = qs || [];
+        item.total_points = full.total_points || item.total_points;
+        item.instructions = full.instructions || item.instructions || '';
+      }
+    } catch (e2) { /* the score list still opens */ }
+  }
   var title = document.getElementById('grade-title');
   if (title) title.textContent = (item && item.title) || 'Grades';
   QG_loadScores();
 }
 
+function QG_backButton(label, onclick) {
+  var back = document.createElement('button');
+  back.type = 'button';
+  back.className = 'browse-back';
+  back.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span></span>';
+  back.querySelector('span').textContent = label;
+  back.onclick = onclick;
+  return back;
+}
 function QG_back() {
   QG_openStudent = '';
   var detail = document.getElementById('grade-detail');
   if (detail) detail.innerHTML = '';
   QG_renderBrowse();
+}
+function QG_stepStudent(dir) {
+  var people = QG_people();
+  var idx = -1;
+  for (var i = 0; i < people.length; i++) {
+    if (String(people[i].id) === String(QG_openStudent)) { idx = i; break; }
+  }
+  var next = idx + dir;
+  if (next < 0 || next >= people.length) return;
+  QG_showStudent(people[next].id);
+}
+function QG_studentNav(name) {
+  var people = QG_people();
+  var idx = -1;
+  for (var i = 0; i < people.length; i++) {
+    if (String(people[i].id) === String(QG_openStudent)) { idx = i; break; }
+  }
+  var prevOff = idx <= 0 ? ' disabled' : '';
+  var nextOff = idx < 0 || idx >= people.length - 1 ? ' disabled' : '';
+  var chev = function (path) {
+    return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>';
+  };
+  return '<div class="sheet-bar qg-student-nav"><button type="button" class="sheet-nav"' + prevOff + ' onclick="QG_stepStudent(-1)" aria-label="Previous student">' + chev('M15 6l-6 6 6 6') + '</button><h3>' + name + '</h3><button type="button" class="sheet-nav"' + nextOff + ' onclick="QG_stepStudent(1)" aria-label="Next student">' + chev('M9 6l6 6-6 6') + '</button></div>';
 }
 var QG_presetUsed = false;
 
@@ -282,6 +325,7 @@ async function QG_open(opts) {
     try {
       QG_assignments = await PrismAssignments.get(activeClassId);
     } catch (e) {
+      if (listOnly) throw e;
       host.innerHTML = '<p class="qg-empty">Could not load assignments.</p>';
       return;
     }
@@ -297,8 +341,9 @@ async function QG_open(opts) {
   }
   var all = [];
   try {
-    all = await PrismQuizzes.get(activeClassId);
+    all = await PrismQuizzes.get(activeClassId, { brief: true });
   } catch (e2) {
+    if (listOnly) throw e2;
     host.innerHTML = '<p class="qg-empty">Could not load ' + (cat === 'exam' ? 'exams' : cat === 'activity' ? 'activities' : 'quizzes') + '.</p>';
     return;
   }
@@ -471,8 +516,9 @@ function QG_renderList() {
     var scoreText = 'No score';
     if (row && QG_isAssignment()) scoreText = QG_hasScore(row) ? (QG_esc(row.score) + (total ? ' / ' + total : '')) : 'Not graded';
     else if (row) scoreText = QG_esc(row.score) + ' / ' + total;
+    var turnedIn = !!row;
     return '<button type="button" class="qg-student' + (open ? ' is-open' : '') + (flag ? ' has-flag' : '') + '" data-student="' + QG_esc(person.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '">'
-      + '<span><b>' + QG_esc(typeof prismFormalName === 'function' ? prismFormalName(person.name) : person.name) + '</b><small>' + whenHtml + '</small></span>'
+      + '<span><i class="submit-light' + (turnedIn ? ' on' : '') + '" aria-label="' + (turnedIn ? 'Submitted' : 'Not submitted') + '"></i><b>' + QG_esc(typeof prismFormalName === 'function' ? prismFormalName(person.name) : person.name) + '</b><small>' + whenHtml + '</small></span>'
       + '<strong>' + scoreText + '</strong></button>';
   }).join('');
   host.querySelectorAll('.qg-student').forEach(function (btn) {
@@ -591,7 +637,7 @@ function QG_showStudent(studentId) {
   if (!quiz || !person || !detail) return;
   QG_openStudent = studentId;
   if (!row) {
-    detail.innerHTML = '<div class="qg-detail-head"><h3>' + QG_esc(typeof prismFormalName === 'function' ? prismFormalName(person.name) : person.name) + '</h3></div>'
+    detail.innerHTML = '<div class="qg-detail-head">' + QG_studentNav(QG_esc(typeof prismFormalName === 'function' ? prismFormalName(person.name) : person.name)) + '</div>'
       + QG_leaveHtml(studentId)
       + '<p class="qg-empty">No submission yet.</p>';
     QG_markOpenStudent();
@@ -616,8 +662,7 @@ function QG_showStudent(studentId) {
       + '<label>Points <input type="number" min="0" max="' + auto.max + '" data-qg-i="' + i + '" value="' + awarded + '"> / ' + auto.max + '</label>'
       + '</article>';
   }).join('');
-  detail.innerHTML = '<div class="qg-detail-head"><h3>' + QG_esc(row.student_name || studentId) + '</h3>'
-    + '<button type="button" class="t-btn" id="qg-save">Save scores</button></div>'
+  detail.innerHTML = '<div class="qg-detail-head">' + QG_studentNav(QG_esc(typeof prismFormalName === 'function' ? prismFormalName(row.student_name || person.name) : (row.student_name || person.name))) + '<button type="button" class="t-btn" id="qg-save">Save scores</button></div>'
     + QG_leaveHtml(studentId)
     + (blocks || '<p class="qg-empty">This quiz has no questions to review.</p>')
     + '<p class="qg-note" id="qg-note"></p>';
@@ -640,7 +685,7 @@ function QG_showAssignment(studentId) {
   if (!assignment || !person || !detail) return;
   QG_openStudent = studentId;
   if (!row) {
-    detail.innerHTML = '<div class="qg-detail-head"><h3>' + QG_esc(typeof prismFormalName === 'function' ? prismFormalName(person.name) : person.name) + '</h3></div><p class="qg-empty">No submission yet.</p>';
+    detail.innerHTML = '<div class="qg-detail-head">' + QG_studentNav(QG_esc(typeof prismFormalName === 'function' ? prismFormalName(person.name) : person.name)) + '</div><p class="qg-empty">No submission yet.</p>';
     QG_markOpenStudent();
     return;
   }
@@ -669,8 +714,7 @@ function QG_showAssignment(studentId) {
   } else if (row.file_name) {
     bits += '<p>File: ' + QG_esc(row.file_name) + '</p>';
   }
-  detail.innerHTML = '<div class="qg-detail-head"><h3>' + QG_esc(row.student_name || studentId) + '</h3>'
-    + '<button type="button" class="t-btn" id="qg-save">Save score</button></div>'
+  detail.innerHTML = '<div class="qg-detail-head">' + QG_studentNav(QG_esc(typeof prismFormalName === 'function' ? prismFormalName(row.student_name || person.name) : (row.student_name || person.name))) + '<button type="button" class="t-btn" id="qg-save">Save score</button></div>'
     + (bits || '<p class="qg-note">No note or file was attached.</p>')
     + '<label>Points <input type="number" min="0"' + (total ? ' max="' + total + '"' : '') + ' id="qg-asgn-score" value="' + (QG_hasScore(row) ? QG_esc(row.score) : '') + '">' + (total ? ' / ' + total : '') + '</label>'
     + '<p class="qg-note" id="qg-note"></p>';

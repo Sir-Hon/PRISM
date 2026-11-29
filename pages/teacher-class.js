@@ -41,10 +41,17 @@ function mapApiQuizRowToLocalTeacher(q, classId) {
 async function syncTeacherQuizzesFromApiForClass(classId) {
   if (!classId || !TEACHER_ID) return;
   try {
-    const list = await PrismQuizzes.get(classId);
+    const list = await PrismQuizzes.get(classId, { brief: true });
     const apiIds = new Set((list || []).map(r => String(r.id)));
-    const mapped = (list || []).map(q => mapApiQuizRowToLocalTeacher(q, classId));
     const all = getQuizzes();
+    const prev = {};
+    all.forEach(function (q) { prev[String(q.id)] = q; });
+    const mapped = (list || []).map(q => {
+      const row = mapApiQuizRowToLocalTeacher(q, classId);
+      const old = prev[String(row.id)];
+      if (!(row.questions || []).length && old && (old.questions || []).length) row.questions = old.questions;
+      return row;
+    });
     const otherClasses = all.filter(q => !teacherQuizBelongsToClass(q, classId));
     const localSame = all.filter(q => teacherQuizBelongsToClass(q, classId));
     const keepLocal = localSame.filter(q => {
@@ -340,9 +347,6 @@ function classSectionsForBrowse() {
   var sections = uniqueSectionsFromStudents(activeClassId);
   var students = getStudents(activeClassId) || [];
   var hasBlank = students.some(function (s) { return !String(s.section || '').trim(); });
-  if (activeWorkspaceSection && activeWorkspaceSection !== '__all__') {
-    return sections.filter(function (sec) { return sec === activeWorkspaceSection; });
-  }
   if (hasBlank) sections = sections.concat(['']);
   return sections;
 }
@@ -360,17 +364,33 @@ function paintSectionCards(host, onPick) {
   grid.className = 'gc-grid';
   sections.forEach(function (sec) {
     var people = studentsInSection(sec);
-    var card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'gc-card';
+    var card = document.createElement('div');
+    card.className = 'gc-card gc-card-edit';
     card.innerHTML = '<div class="gc-card-top"><div class="gc-card-title"></div></div><div class="gc-card-body"><div class="gc-meta"></div></div>';
-    card.querySelector('.gc-card-top').style.background = color;
+    var top = card.querySelector('.gc-card-top');
+    top.style.background = color;
     card.querySelector('.gc-card-title').textContent = sec || 'No section';
     card.querySelector('.gc-meta').textContent = people.length + (people.length === 1 ? ' student' : ' students');
-    card.onclick = function () { onPick(sec); };
+    if (typeof prismBannerMount === 'function') {
+      var scope = 'section-' + String(activeClassId) + '-' + encodeURIComponent(sec || '_');
+      var look = typeof prismBannerRead === 'function' ? prismBannerRead(scope) : null;
+      prismBannerMount(top, scope, look ? {} : { saved: { color: color } });
+      var custom = top.querySelector('.banner-custom');
+      if (custom) card.appendChild(custom);
+    }
+    card.addEventListener('click', function () { onPick(sec); });
     grid.appendChild(card);
   });
   host.appendChild(grid);
+}
+function browseBackButton(label, onclick) {
+  var back = document.createElement('button');
+  back.type = 'button';
+  back.className = 'browse-back';
+  back.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span></span>';
+  back.querySelector('span').textContent = label;
+  back.onclick = onclick;
+  return back;
 }
 var recordsBrowseSection = null;
 function renderRecordsBrowse() {
@@ -394,12 +414,10 @@ function renderRecordsBrowse() {
   }
   var people = studentsInSection(recordsBrowseSection);
   browse.innerHTML = '';
-  var back = document.createElement('button');
-  back.type = 'button';
-  back.className = 'browse-back';
-  back.textContent = 'Sections';
-  back.onclick = function () { recordsBrowseSection = null; renderRecordsBrowse(); };
-  browse.appendChild(back);
+  browse.appendChild(browseBackButton('Sections', function () {
+    recordsBrowseSection = null;
+    renderRecordsBrowse();
+  }));
   var title = document.createElement('h2');
   title.className = 'browse-title';
   title.textContent = recordsBrowseSection || 'No section';
@@ -484,41 +502,64 @@ function getWorkspaceTargetSectionForApi() {
   if (activeWorkspaceSection === '__all__') return null;
   return activeWorkspaceSection;
 }
-function renderWorkspaceSectionPills() {
-  const wrap = document.getElementById('teacher-section-pills-wrap');
-  if (!wrap) return;
-  const cls = CLASSES.find(c => c.id === activeClassId);
-  if (!cls) { wrap.style.display = 'none'; wrap.innerHTML = ''; return; }
-  let sections = uniqueSectionsFromStudents(activeClassId);
-  if (activeWorkspaceSection !== '__all__' && sections.indexOf(activeWorkspaceSection) < 0) {
-    sections = [...sections, activeWorkspaceSection].sort();
+var workspaceBrowseSection = null;
+function usesSectionCards(name) {
+  return name === 'announcements' || name === 'classwork' || name === 'quizzes' || name === 'people';
+}
+function backToSections() {
+  workspaceBrowseSection = null;
+  activeWorkspaceSection = '__all__';
+  applySectionGate();
+}
+function openWorkspaceSection(sec) {
+  workspaceBrowseSection = sec;
+  activeWorkspaceSection = sec;
+  try { sessionStorage.setItem('prism_teacher_workspace_section_' + activeClassId, sec || '__all__'); } catch (e) {}
+  applySectionGate();
+  var sel = document.getElementById('asgn-assign-to');
+  if (sel && activeSub === 'classwork') {
+    fillAsgnSide();
+    if ([].some.call(sel.options, function (opt) { return opt.value === sec; })) sel.value = sec;
   }
-  if (!sections.length) { wrap.style.display = 'none'; wrap.innerHTML = ''; return; }
-  wrap.style.display = 'flex';
-  wrap.style.alignItems = 'center';
-  wrap.style.gap = '.45rem';
-  wrap.style.flexWrap = 'wrap';
-  let html = '<span style="font-size:.72rem;font-weight:700;color:#9ca3af;">Section</span><div class="section-pills" style="margin:0;">';
-  html += '<button type="button" class="section-pill' + (activeWorkspaceSection === '__all__' ? ' active' : '') + '" data-sec="__all__">All</button>';
-  sections.forEach(sec => {
-    const esc = String(sec).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-    html += '<button type="button" class="section-pill' + (activeWorkspaceSection === sec ? ' active' : '') + '" data-sec="' + esc + '">' + esc + '</button>';
+}
+function applySectionGate() {
+  var hasSections = classSectionsForBrowse().length > 0;
+  var open = workspaceBrowseSection != null || !hasSections;
+  var map = [
+    ['announcements', 'ann-sections', 'ann-body'],
+    ['classwork', 'classwork-sections', 'classwork-body'],
+    ['quizzes', 'quiz-sections', 'quiz-body'],
+    ['people', 'people-sections', 'people-body']
+  ];
+  map.forEach(function (row) {
+    var showCards = activeSub === row[0] && !open;
+    var showBody = activeSub === row[0] && open;
+    var cards = document.getElementById(row[1]);
+    var body = document.getElementById(row[2]);
+    if (cards) cards.hidden = !showCards;
+    if (body) body.hidden = !showBody;
+    if (showCards) {
+      paintSectionCards(cards, openWorkspaceSection);
+    }
+    if (body) {
+      var back = body.querySelector(':scope > .browse-back');
+      if (back) back.hidden = !hasSections;
+    }
   });
-  html += '</div>';
-  wrap.innerHTML = html;
-  wrap.querySelectorAll('.section-pill').forEach(btn => {
-    btn.onclick = function() {
-      activeWorkspaceSection = btn.getAttribute('data-sec') || '__all__';
-      try { sessionStorage.setItem('prism_teacher_workspace_section_' + activeClassId, activeWorkspaceSection); } catch (e) {}
-      renderWorkspaceSectionPills();
-      fillAnnouncementAudience();
-      renderMaterials(); renderAssignments();
-      renderSubjectAnnouncements();
-      closeRecordsForFilter();
-      if (typeof closeGradesForFilter === 'function') closeGradesForFilter();
-    };
-  });
-  fillAsgnSide();
+  if (activeSub === 'classwork' && open) renderClasswork();
+  if (activeSub === 'announcements' && open) {
+    fillAnnouncementAudience();
+    renderSubjectAnnouncements();
+  }
+  if (activeSub === 'people' && open) renderClassPeople();
+  if (activeSub === 'quizzes' && open) ensureClassQuizFrame();
+}
+function renderWorkspaceSectionPills() {
+  var wrap = document.getElementById('teacher-section-pills-wrap');
+  if (wrap) {
+    wrap.style.display = 'none';
+    wrap.innerHTML = '';
+  }
 }
 
 function fillAsgnSide() {
@@ -579,6 +620,7 @@ function renderWorkspacePage() {
   fillAsgnSide();
   if (activeSub === 'records' && recordsBrowseSection == null && !sheetStudentId) renderRecordsBrowse();
   if (activeSub === 'grades' && typeof QG_renderBrowse === 'function' && (typeof QG_section === 'undefined' || QG_section == null)) QG_renderBrowse();
+  applySectionGate();
 }
 
 function switchSub(name, btn) {
@@ -593,11 +635,9 @@ function switchSub(name, btn) {
   if (tab) tab.classList.add('active');
   var pick = document.getElementById('class-sub-pick');
   if (pick && pick.value !== name) pick.value = name;
-  if (name === 'announcements') renderSubjectAnnouncements();
-  if (name === 'quizzes') ensureClassQuizFrame();
   if (name === 'grades' && typeof QG_renderBrowse === 'function') QG_renderBrowse();
   if (name === 'records') renderRecordsBrowse();
-  if (name === 'people') renderClassPeople();
+  applySectionGate();
 }
 
 function prismPeopleOrder(a, b) {
@@ -673,7 +713,9 @@ function renderClassPeople() {
     teacherBlock.appendChild(teacherHead);
     teacherBlock.appendChild(prismPeopleRow(teacher, 'teacher'));
     host.appendChild(teacherBlock);
-    var students = ((data && data.students) || []).slice().sort(prismPeopleOrder);
+    var students = ((data && data.students) || []).filter(function (student) {
+      return String(student.section || '').trim() === String(workspaceBrowseSection || '');
+    }).slice().sort(prismPeopleOrder);
     var studentBlock = document.createElement('div');
     studentBlock.className = 'people-block';
     var studentHead = document.createElement('h2');
@@ -682,7 +724,7 @@ function renderClassPeople() {
     if (!students.length) {
       var empty = document.createElement('div');
       empty.className = 'gc-empty';
-      empty.textContent = 'No students in this class yet.';
+      empty.textContent = workspaceBrowseSection == null ? 'No students in this class yet.' : 'No students in this section.';
       studentBlock.appendChild(empty);
     } else {
       students.forEach(function (student) {
@@ -703,7 +745,10 @@ function renderClassPeople() {
 function ensureClassQuizFrame() {
   var frame = document.getElementById('class-quiz-frame');
   if (!frame || !activeClassId) return;
-  var next = 'quizmaker.html?embed=1&v=11&class=' + encodeURIComponent(activeClassId);
+  var next = 'quizmaker.html?embed=1&v=13&class=' + encodeURIComponent(activeClassId);
+  if (workspaceBrowseSection != null || !classSectionsForBrowse().length) {
+    next += '&section=' + encodeURIComponent(workspaceBrowseSection || '');
+  }
   if (frame.dataset.src !== next) {
     frame.dataset.src = next;
     frame.src = next;

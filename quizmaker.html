@@ -6,7 +6,7 @@
   <script>(function(){var dark=false,hold=true;try{dark=localStorage.getItem('prism_theme')==='dark';}catch(e){}try{var on=sessionStorage.getItem('prism_tab_on')==='1';var left=parseInt(sessionStorage.getItem('prism_left_at')||'0',10)||0;var live=on&&(!left||(Date.now()-left)<60000);var remember=localStorage.getItem('prism_remember')==='1';if(live||remember)hold=false;}catch(e2){}if(dark)document.documentElement.setAttribute('data-theme','dark');if(hold)document.documentElement.classList.add('prism-gate');})();</script>
   <style>html.prism-gate{background:#f4f2fb}html[data-theme="dark"].prism-gate{background:#0c0e16}html.prism-gate body{display:none !important}</style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>PRISM � Quiz Maker</title>
+  <title>PRISM - Quiz Maker</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
   <link rel="stylesheet" href="portal.css?v=35"/>
   <script src="portal-mobile.js?v=4" defer></script>
@@ -111,6 +111,7 @@
     .sq-meta  { font-size:.72rem; color:#9ca3af; margin-top:1px; }
     .sq-actions { display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; margin:0; }
     .sq-edit { border:none; background:#fff; color:#6d28d9; width:32px; height:32px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; }
+    .sq-send { width:auto; padding:0 .7rem; font-size:.75rem; font-weight:800; font-family:'DM Sans',sans-serif; }
     .sq-edit:hover { background:#ede9fe; }
     #qm-gate { margin:0 0 .7rem; }
     .sq-log-btn { padding:.32rem .55rem; border:1px solid var(--t-light); background:var(--t-soft); color:var(--t); border-radius:8px; font-size:.72rem; font-weight:700; cursor:pointer; font-family:'DM Sans',sans-serif; white-space:nowrap; }
@@ -266,7 +267,7 @@
   </script>
 </head>
 <body>
-<script src="api.js?v=53"></script>
+<script src="api.js?v=54"></script>
 <script src="script.js?v=24"></script>
 <script src="portal-sidebar.js?v=31"></script>
 <div class="topbar">
@@ -311,7 +312,7 @@
 
     <div class="qm-layout">
       <div class="t-card">
-        <input class="qm-title" id="qm-title" placeholder="Quiz or Exam Title�"/>
+        <input class="qm-title" id="qm-title" placeholder="Quiz or Exam Title"/>
         <div class="qm-pair">
           <div class="qm-field"><label>Type</label>
             <select id="qm-type"><option value="quiz">Quiz</option><option value="exam">Exam</option><option value="activity">Activity</option></select>
@@ -324,7 +325,7 @@
         </div>
         <div class="qm-field" style="margin-bottom:1.2rem;">
           <label>Instructions</label>
-          <textarea id="qm-instructions" rows="2" placeholder="Instructions for students�"></textarea>
+          <textarea id="qm-instructions" rows="2" placeholder="Instructions for students"></textarea>
         </div>
         <div id="questions-list"></div>
         <div class="qm-add-row">
@@ -372,6 +373,6 @@
 <!-- Quiz Log Modal -->
 <div id="quiz-log-modal-wrap"></div>
 
-<script src="pages/quizmaker.js?v=34"></script>
+<script src="pages/quizmaker.js?v=36"></script>
 </body>
 </html>

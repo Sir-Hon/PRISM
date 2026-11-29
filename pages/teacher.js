@@ -311,7 +311,6 @@ async function loadClasses() {
   renderClassGrid();
   if (typeof initSidebar === 'function') initSidebar('home');
   if (typeof markSidebarClassActive === 'function') markSidebarClassActive(activeClassId);
-  await refreshClassData(activeClassId);
   renderClassGrid();
 }
 
