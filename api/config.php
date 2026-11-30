@@ -860,7 +860,7 @@ function prism_ensure_work_notices(PDO $db): bool {
                 detail VARCHAR(80) NULL,
                 created_at DATETIME NOT NULL,
                 seen TINYINT(1) NOT NULL DEFAULT 0,
-                UNIQUE KEY uniq_work_notice (teacher_id, student_id, ref_id),
+                UNIQUE KEY uniq_work_notice (teacher_id, student_id, ref_id, audience),
                 INDEX idx_work_notices_teacher (teacher_id, created_at)
             )'
         );
@@ -872,12 +872,32 @@ function prism_ensure_work_notices(PDO $db): bool {
             $db->exec('ALTER TABLE work_notices ADD COLUMN detail VARCHAR(80) NULL');
             prism_table_columns($db, 'work_notices', true);
         }
+        prism_work_notice_split_audience($db);
         $ready = true;
     } catch (Throwable $e) {
         error_log('PRISM work notices: ' . $e->getMessage());
         $ready = false;
     }
     return $ready;
+}
+
+function prism_work_notice_split_audience(PDO $db): void {
+    static $done = false;
+    if ($done || !prism_table_has_column($db, 'work_notices', 'audience')) return;
+    try {
+        $stmt = $db->query("SHOW INDEX FROM work_notices WHERE Key_name = 'uniq_work_notice'");
+        $cols = [];
+        foreach ($stmt->fetchAll() as $idx) {
+            $cols[] = strtolower((string) ($idx['Column_name'] ?? $idx['column_name'] ?? ''));
+        }
+        if (!in_array('audience', $cols, true)) {
+            if ($cols) $db->exec('ALTER TABLE work_notices DROP INDEX uniq_work_notice');
+            $db->exec('ALTER TABLE work_notices ADD UNIQUE KEY uniq_work_notice (teacher_id, student_id, ref_id, audience)');
+        }
+        $done = true;
+    } catch (Throwable $e) {
+        error_log('PRISM work notice key: ' . $e->getMessage());
+    }
 }
 
 function prism_work_notice(PDO $db, string $classId, string $studentId, string $kind, string $refId, string $title, int $needsGrade = 1, string $audience = 'teacher', string $detail = ''): void {

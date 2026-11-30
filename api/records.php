@@ -192,14 +192,20 @@ function prism_quarter_name(int $i): string {
     return $names[$i] ?? (($i + 1) . 'th');
 }
 
-function prism_push_grade_alert(array &$alerts, string $id, string $subject, string $text, string $pill = 'Below 75%'): void {
+function prism_push_grade_alert(array &$alerts, string $id, string $subject, string $text, string $pill = 'Below 75%', string $classId = ''): void {
     if (count($alerts) >= 12) return;
+    $classId = trim($classId);
+    $href = 'index.html';
+    if ($classId !== '') {
+        $href = 'index.html?class=' . rawurlencode($classId) . '&tab=work';
+    }
     $alerts[] = [
         'id' => $id,
         'subject' => $subject,
         'text' => $text,
         'pill' => $pill,
-        'href' => 'status.html',
+        'class_id' => $classId,
+        'href' => $href,
     ];
 }
 
@@ -269,7 +275,9 @@ function prism_subject_grade_alerts(PDO $db, string $studentId): array {
                         $scoreAlerts,
                         'score:' . $classId . ':' . $qi . ':' . $part . ':' . $i,
                         $subject,
-                        'You received ' . prism_grade_label($value) . ' out of ' . prism_grade_label($cap) . ' (' . prism_grade_label($pct) . '%) on ' . $title . ' in ' . $subject . '. That is below 75%.'
+                        'You received ' . prism_grade_label($value) . ' out of ' . prism_grade_label($cap) . ' (' . prism_grade_label($pct) . '%) on ' . $title . ' in ' . $subject . '. That is below 75%.',
+                        'Below 75%',
+                        $classId
                     );
                 }
             }
@@ -279,7 +287,9 @@ function prism_subject_grade_alerts(PDO $db, string $studentId): array {
                     $scoreAlerts,
                     'exam:' . $classId . ':' . $qi,
                     $subject,
-                    'You received ' . prism_grade_label($quarter['exam']) . ' out of ' . prism_grade_label($quarter['examHps']) . ' (' . prism_grade_label($examPct) . '%) on the ' . prism_quarter_name((int) $qi) . ' exam in ' . $subject . '. That is below 75%.'
+                    'You received ' . prism_grade_label($quarter['exam']) . ' out of ' . prism_grade_label($quarter['examHps']) . ' (' . prism_grade_label($examPct) . '%) on the ' . prism_quarter_name((int) $qi) . ' exam in ' . $subject . '. That is below 75%.',
+                    'Below 75%',
+                    $classId
                 );
             }
         }
@@ -317,7 +327,7 @@ function prism_scored_work_alerts(PDO $db, string $studentId, array $alerts): ar
     $pass = prism_passing_rate();
     try {
         $stmt = $db->prepare(
-            'SELECT q.id, q.title, q.total_points, qs.score, c.subject
+            'SELECT q.id, q.class_id, q.title, q.total_points, qs.score, c.subject
              FROM quiz_scores qs
              JOIN quizzes q ON q.id = qs.quiz_id
              JOIN classes c ON c.id = q.class_id
@@ -336,7 +346,9 @@ function prism_scored_work_alerts(PDO $db, string $studentId, array $alerts): ar
                 $alerts,
                 'quiz:' . (string) $row['id'],
                 $subject,
-                'You received ' . $score . ' out of ' . $max . ' (' . prism_grade_label($pct) . '%) on ' . $title . ' in ' . $subject . '. That is below 75%.'
+                'You received ' . $score . ' out of ' . $max . ' (' . prism_grade_label($pct) . '%) on ' . $title . ' in ' . $subject . '. That is below 75%.',
+                'Below 75%',
+                (string) ($row['class_id'] ?? '')
             );
         }
     } catch (PDOException $e) {
@@ -345,7 +357,7 @@ function prism_scored_work_alerts(PDO $db, string $studentId, array $alerts): ar
     try {
         if (!prism_table_has_column($db, 'submissions', 'score')) return $alerts;
         $stmt = $db->prepare(
-            'SELECT a.id, a.title, a.points, s.score, c.subject
+            'SELECT a.id, a.class_id, a.title, a.points, s.score, c.subject
              FROM submissions s
              JOIN assignments a ON a.id = s.assignment_id
              JOIN classes c ON c.id = a.class_id
@@ -364,7 +376,9 @@ function prism_scored_work_alerts(PDO $db, string $studentId, array $alerts): ar
                 $alerts,
                 'work:' . (string) $row['id'],
                 $subject,
-                'You received ' . $score . ' out of ' . $max . ' (' . prism_grade_label($pct) . '%) on ' . $title . ' in ' . $subject . '. That is below 75%.'
+                'You received ' . $score . ' out of ' . $max . ' (' . prism_grade_label($pct) . '%) on ' . $title . ' in ' . $subject . '. That is below 75%.',
+                'Below 75%',
+                (string) ($row['class_id'] ?? '')
             );
         }
     } catch (PDOException $e) {

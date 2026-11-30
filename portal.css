@@ -374,7 +374,14 @@ html[data-theme="dark"] #prism-file-preview .prism-doc-view h3 {
   color: #92400e;
 }
 a.topbar-ann-item { display: block; color: inherit; text-decoration: none; }
+.topbar-ann-item[data-ann-id] { cursor: pointer; }
 .topbar-ann-item.is-failing { border-left: 3px solid #dc2626; padding-left: .7rem; }
+.topbar-ann-item.is-read,
+.topbar-ann-item.is-read .topbar-ann-text,
+.topbar-ann-item.is-read .topbar-ann-meta,
+.topbar-ann-item.is-read div { color: #9ca3af; }
+.topbar-ann-item.is-read .topbar-ann-pill { background: #e5e7eb; color: #6b7280; }
+.topbar-ann-item.is-read.is-failing { border-left-color: #d1d5db; }
 .topbar-ann-pill.is-fail { background: #fee2e2; color: #b91c1c; }
 
 /* ── APP LAYOUT ── */
@@ -1000,6 +1007,12 @@ html[data-theme="dark"] .topbar-ann-btn.is-failing {
   color: #fff;
 }
 html[data-theme="dark"] .topbar-ann-pill.is-fail { background: #450a0a; color: #fecaca; }
+html[data-theme="dark"] .topbar-ann-item.is-read,
+html[data-theme="dark"] .topbar-ann-item.is-read .topbar-ann-text,
+html[data-theme="dark"] .topbar-ann-item.is-read .topbar-ann-meta,
+html[data-theme="dark"] .topbar-ann-item.is-read div { color: #6b7280; }
+html[data-theme="dark"] .topbar-ann-item.is-read .topbar-ann-pill { background: #2a2f45; color: #9ca3af; }
+html[data-theme="dark"] .topbar-ann-item.is-read.is-failing { border-left-color: #4b5563; }
 html[data-theme="dark"] .topbar-ann-panel { box-shadow: 0 16px 40px rgba(0,0,0,.45); }
 html[data-theme="dark"] .topbar-ann-pill { background: #3b2d16; color: #fcd34d; }
 html[data-theme="dark"] .topbar-ann-filter { border-color: #4c3a62; color: #d1d5db; }

@@ -1351,7 +1351,7 @@ if ($action === 'teacher_notices') {
         $mine = $db->prepare(
             'SELECT id, class_id, kind, ref_id, title, subject, detail, created_at, seen
              FROM work_notices
-             WHERE student_id = ? AND audience = \'student\' AND seen = 0
+             WHERE student_id = ? AND audience = \'student\'
              ORDER BY created_at DESC LIMIT 40'
         );
         $mine->execute([$user['id']]);
@@ -1366,14 +1366,16 @@ if ($action === 'teacher_notices') {
                 'subject' => (string) $row['subject'],
                 'detail' => (string) ($row['detail'] ?? ''),
                 'created_at' => (string) $row['created_at'],
-                'seen' => 0,
+                'seen' => (string) ($row['seen'] ?? '0') === '1' ? 1 : 0,
             ];
         }
         ok(['notices' => $notices]);
     }
     $scoreCol = prism_table_has_column($db, 'submissions', 'score');
     $itemCol = prism_table_has_column($db, 'quiz_scores', 'item_scores');
+    $hasAudience = prism_table_has_column($db, 'work_notices', 'audience');
     $sql = 'SELECT n.id, n.class_id, n.student_id, n.kind, n.ref_id, n.title, n.student_name, n.subject, n.needs_grade, n.created_at, n.seen'
+        . ($hasAudience ? ', n.audience' : '')
         . ($scoreCol ? ', s.score AS asgn_score, s.student_id AS asgn_student' : ', NULL AS asgn_score, s.student_id AS asgn_student')
         . ($itemCol ? ', q.item_scores, q.student_id AS quiz_student' : ', NULL AS item_scores, q.student_id AS quiz_student')
         . ' FROM work_notices n'
@@ -1391,21 +1393,17 @@ if ($action === 'teacher_notices') {
     $notices = [];
     foreach ($rows as $row) {
         $kind = (string) ($row['kind'] ?? '');
-        $seen = (string) ($row['seen'] ?? '0') === '1';
+        if ($kind !== 'assignment' && $kind !== 'quiz' && $kind !== 'unsubmit' && $kind !== 'graded') continue;
         if (isset($row['audience']) && (string) $row['audience'] === 'student') continue;
+        $seen = (string) ($row['seen'] ?? '0') === '1';
+        $read = $seen || $kind === 'graded';
         if ($kind === 'assignment') {
-            if (empty($row['asgn_student'])) continue;
-            if ($scoreCol && $row['asgn_score'] !== null && $row['asgn_score'] !== '') continue;
+            $graded = $scoreCol && $row['asgn_score'] !== null && $row['asgn_score'] !== '';
+            if ($graded || empty($row['asgn_student'])) $read = true;
         } elseif ($kind === 'quiz') {
-            if (empty($row['quiz_student'])) continue;
             $reviewed = $itemCol && $row['item_scores'] !== null && trim((string) $row['item_scores']) !== '';
             $needs = (string) ($row['needs_grade'] ?? '1') === '1';
-            if ($reviewed) continue;
-            if (!$needs && $seen) continue;
-        } elseif ($kind === 'unsubmit') {
-            if ($seen) continue;
-        } else {
-            continue;
+            if ($reviewed || empty($row['quiz_student']) || (!$needs && $seen)) $read = true;
         }
         $notices[] = [
             'id' => (int) $row['id'],
@@ -1416,7 +1414,7 @@ if ($action === 'teacher_notices') {
             'student_name' => (string) $row['student_name'],
             'subject' => (string) $row['subject'],
             'created_at' => (string) $row['created_at'],
-            'seen' => $seen ? 1 : 0,
+            'seen' => $read ? 1 : 0,
         ];
         if (count($notices) >= 40) break;
     }
@@ -1426,14 +1424,16 @@ if ($action === 'teacher_notices') {
 if ($method === 'POST' && $action === 'seen_teacher_notices') {
     $role = (string) ($user['role'] ?? '');
     if ($role !== 'teacher' && $role !== 'student') fail('Forbidden', 403);
-    if (prism_ensure_work_notices($db)) {
+    $b = getBody();
+    $id = (int) ($b['id'] ?? 0);
+    if ($id > 0 && prism_ensure_work_notices($db)) {
         if ($role === 'student') {
-            $db->prepare('UPDATE work_notices SET seen = 1 WHERE student_id = ? AND audience = \'student\' AND seen = 0')->execute([$user['id']]);
+            $db->prepare('UPDATE work_notices SET seen = 1 WHERE id = ? AND student_id = ? AND audience = \'student\'')->execute([$id, $user['id']]);
         } else {
             $seenSql = prism_table_has_column($db, 'work_notices', 'audience')
-                ? 'UPDATE work_notices SET seen = 1 WHERE teacher_id = ? AND seen = 0 AND audience <> \'student\''
-                : 'UPDATE work_notices SET seen = 1 WHERE teacher_id = ? AND seen = 0';
-            $db->prepare($seenSql)->execute([$user['id']]);
+                ? 'UPDATE work_notices SET seen = 1 WHERE id = ? AND teacher_id = ? AND audience <> \'student\''
+                : 'UPDATE work_notices SET seen = 1 WHERE id = ? AND teacher_id = ?';
+            $db->prepare($seenSql)->execute([$id, $user['id']]);
         }
     }
     ok(['ok' => true]);

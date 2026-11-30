@@ -609,6 +609,17 @@ function wantedClassId() {
   try { return new URLSearchParams(window.location.search).get('class') || ''; } catch (e) { return ''; }
 }
 
+function wantedClassTab(classId) {
+  try {
+    var params = new URLSearchParams(window.location.search);
+    if (classId && String(params.get('class') || '') !== String(classId)) return '';
+    var tab = params.get('tab') || '';
+    if (tab === 'classwork' || tab === 'work') return 'work';
+    if (tab === 'people' || tab === 'stream') return tab;
+  } catch (e) { /* stay on the stream */ }
+  return '';
+}
+
 function findJoinedClass(want) {
   var map = getJoinedClasses();
   if (map[want]) return map[want];
@@ -670,6 +681,7 @@ function paintClassOverlay(classId, teacherId, subject, color) {
   } else {
     overlay.style.animation = 'none';
   }
+  var startTab = wantedClassTab(classId) || 'stream';
   overlay.innerHTML =
     '<div class="class-view-banner" id="class-view-banner" style="background:linear-gradient(135deg,' + color + ' 0%,' + shadeColor(color,-40) + ' 100%)">'
     + '<button type="button" class="class-view-back" onclick="closeClassView()" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>'
@@ -680,9 +692,9 @@ function paintClassOverlay(classId, teacherId, subject, color) {
     + (code ? '<div class="class-view-code"> ' + prismEscHtml(code) + '</div>' : '')
     + '</div>'
     + '<div class="class-view-tabs">'
-    + '<button class="class-view-tab active" data-tab="stream">Stream</button>'
-    + '<button class="class-view-tab" data-tab="work">Work</button>'
-    + '<button class="class-view-tab" data-tab="people">People</button>'
+    + '<button class="class-view-tab' + (startTab === 'stream' ? ' active' : '') + '" data-tab="stream">Stream</button>'
+    + '<button class="class-view-tab' + (startTab === 'work' ? ' active' : '') + '" data-tab="work">Work</button>'
+    + '<button class="class-view-tab' + (startTab === 'people' ? ' active' : '') + '" data-tab="people">People</button>'
     + '</div>'
     + '<div class="class-view-body"><div class="class-view-content" id="class-panel-content"></div></div>';
   var classBanner = overlay.querySelector('#class-view-banner');
@@ -696,10 +708,18 @@ function paintClassOverlay(classId, teacherId, subject, color) {
     btn.addEventListener('click', function() {
       overlay.querySelectorAll('.class-view-tab').forEach(function(t){ t.classList.remove('active'); });
       btn.classList.add('active');
+      try {
+        var params = new URLSearchParams(window.location.search);
+        if (String(params.get('class') || '') === String(classId)) {
+          if (btn.dataset.tab && btn.dataset.tab !== 'stream') params.set('tab', btn.dataset.tab);
+          else params.delete('tab');
+          history.replaceState({ prismClass: classId }, '', 'index.html?' + params.toString());
+        }
+      } catch (e) { /* the tab still switches */ }
       refreshOpenClassScores(btn.dataset.tab, classId);
     });
   });
-  document.getElementById('class-panel-content').innerHTML = buildPanel('stream', classId);
+  document.getElementById('class-panel-content').innerHTML = buildPanel(startTab, classId);
   prismFitTurnInNotes(document.getElementById('class-panel-content'));
   if (!reuse) overlay.scrollTop = 0;
 }

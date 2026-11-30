@@ -1522,8 +1522,8 @@ const PrismWork = {
     const data = await apiGet('content', 'teacher_notices');
     return data.notices || [];
   },
-  async seen() {
-    return await apiCall('content', 'seen_teacher_notices', 'POST', {});
+  async seen(id) {
+    return await apiCall('content', 'seen_teacher_notices', 'POST', { id: id || 0 });
   },
 };
 

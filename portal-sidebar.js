@@ -150,10 +150,14 @@ function prismAnnSeen() {
   } catch (e) { return []; }
 }
 
-function prismAnnMarkSeen(rows) {
-  var ids = (rows || []).map(prismAnnId);
-  try { localStorage.setItem(prismAnnSeenKey(), JSON.stringify(ids.slice(0, 80))); } catch (e) { /* ignore */ }
-  prismAnnPaintCount(rows);
+function prismAnnMarkOne(id) {
+  id = String(id || '');
+  if (!id) return;
+  var seen = prismAnnSeen();
+  if (seen.indexOf(id) === -1) seen.unshift(id);
+  try { localStorage.setItem(prismAnnSeenKey(), JSON.stringify(seen.slice(0, 80))); } catch (e) { /* ignore */ }
+  prismAnnPaintCount(window.__prismAnnRows || []);
+  prismBellRefreshCounts();
 }
 
 function prismAnnPaintCount(rows) {
@@ -199,14 +203,27 @@ function prismGradeAck(id) {
   if (ids.indexOf(id) === -1) ids.push(id);
   try { localStorage.setItem(prismGradeAckKey(), JSON.stringify(ids.slice(-80))); } catch (e) { /* the bell still updates for this page */ }
   prismGradeAlertPaint(window.__prismGradeAlertsRaw || []);
+  prismBellRefreshCounts();
+}
+
+function prismGradeHref(row) {
+  var classId = row && row.class_id != null ? String(row.class_id) : '';
+  if (!classId && row && row.id) {
+    var parts = String(row.id).split(':');
+    if ((parts[0] === 'score' || parts[0] === 'exam') && parts[1]) classId = parts[1];
+  }
+  if (classId) return 'index.html?class=' + encodeURIComponent(classId) + '&tab=work';
+  return 'index.html';
 }
 
 function prismGradeItemsHtml(alerts) {
+  var acked = prismGradeAcked();
   return (alerts || []).map(function (row) {
     var id = row && row.id != null ? String(row.id) : '';
-    return '<a class="topbar-ann-item is-failing" data-grade-id="' + prismSidebarEsc(id) + '" href="' + prismSidebarEsc(row.href || 'status.html') + '">'
+    var read = id && acked.indexOf(id) !== -1;
+    return '<a class="topbar-ann-item' + (read ? ' is-read' : ' is-failing') + '" data-grade-id="' + prismSidebarEsc(id) + '" href="' + prismSidebarEsc(prismGradeHref(row)) + '">'
       + '<div style="font-weight:800;">' + prismSidebarEsc(row.subject || 'Grade')
-      + '<span class="topbar-ann-pill is-fail">' + prismSidebarEsc(row.pill || 'Below 75%') + '</span></div>'
+      + '<span class="topbar-ann-pill' + (read ? '' : ' is-fail') + '">' + prismSidebarEsc(row.pill || 'Below 75%') + '</span></div>'
       + '<div class="topbar-ann-text">' + prismSidebarEsc(row.text || '') + '</div></a>';
   }).join('');
 }
@@ -265,12 +282,15 @@ function prismAnnFill(list, rows) {
     return;
   }
   var kinds = { alert: 'Alert', info: 'Info', portal: 'General' };
+  var seen = prismAnnSeen();
   list.innerHTML = rows.map(function (row) {
     var when = row.created_at || row.date;
     var date = when ? new Date(when).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
     var who = row.audience && row.audience !== 'everyone' ? (' · ' + (row.audience_label || '')) : '';
     var kind = kinds[row.type] || 'General';
-    return '<div class="topbar-ann-item"><div style="font-weight:800;">' + prismSidebarEsc(row.author || 'Admin')
+    var id = prismAnnId(row);
+    var read = seen.indexOf(id) !== -1;
+    return '<div class="topbar-ann-item' + (read ? ' is-read' : '') + '" data-ann-id="' + prismSidebarEsc(id) + '"><div style="font-weight:800;">' + prismSidebarEsc(row.author || 'Admin')
       + '<span class="topbar-ann-pill">' + prismSidebarEsc(kind) + '</span></div>'
       + '<div class="topbar-ann-meta">' + prismSidebarEsc(date + who) + '</div>'
       + '<div class="topbar-ann-text">' + prismSidebarEsc(row.text || '') + '</div></div>';
@@ -291,14 +311,15 @@ function prismWorkWhen(row) {
 function prismWorkItemsHtml(rows) {
   var student = prismBellRole() === 'student';
   if (!rows.length) {
-    return '<div class="topbar-ann-empty">' + (student ? 'No new grades.' : 'Nothing waiting to be graded.') + '</div>';
+    return '<div class="topbar-ann-empty">' + (student ? 'No grades yet.' : 'Nothing waiting to be graded.') + '</div>';
   }
   if (student) {
     return rows.map(function (row) {
-      var href = 'index.html?class=' + encodeURIComponent(row.class_id || '');
+      var href = row.class_id ? ('index.html?class=' + encodeURIComponent(row.class_id) + '&tab=work') : 'index.html';
       var when = prismWorkWhen(row);
       var meta = [row.subject || '', when].filter(Boolean).join(' · ');
-      return '<a class="topbar-ann-item" href="' + prismSidebarEsc(href) + '">'
+      var read = String(row.seen) === '1';
+      return '<a class="topbar-ann-item' + (read ? ' is-read' : '') + '" data-notice-id="' + prismSidebarEsc(row.id) + '" href="' + prismSidebarEsc(href) + '">'
         + '<div style="font-weight:800;">' + prismSidebarEsc((row.title || 'Your work') + ' was graded')
         + '<span class="topbar-ann-pill">' + prismSidebarEsc(row.detail || 'Graded') + '</span></div>'
         + (meta ? '<div class="topbar-ann-meta">' + prismSidebarEsc(meta) + '</div>' : '')
@@ -307,14 +328,15 @@ function prismWorkItemsHtml(rows) {
   }
   var pills = { assignment: 'Turned in', quiz: 'Quiz', unsubmit: 'Unsubmitted' };
   return rows.map(function (row) {
-    var href = 'teacher-class.html?class=' + encodeURIComponent(row.class_id || '') + '&tab=grades';
+    var href = 'teacher-class.html?class=' + encodeURIComponent(row.class_id || '') + '&tab=classwork';
     var when = prismWorkWhen(row);
     var verb = row.kind === 'unsubmit' ? 'unsubmitted' : (row.kind === 'quiz' ? 'submitted' : 'turned in');
     var line = (row.student_name || 'A student') + ' ' + verb + ' ' + (row.title || 'work');
     var meta = [row.subject || '', when].filter(Boolean).join(' · ');
-    return '<a class="topbar-ann-item" href="' + prismSidebarEsc(href) + '">'
+    var read = String(row.seen) === '1';
+    return '<a class="topbar-ann-item' + (read ? ' is-read' : '') + '" data-notice-id="' + prismSidebarEsc(row.id) + '" href="' + prismSidebarEsc(href) + '">'
       + '<div style="font-weight:800;">' + prismSidebarEsc(line)
-      + '<span class="topbar-ann-pill' + (row.kind === 'unsubmit' ? ' is-fail' : '') + '">' + prismSidebarEsc(pills[row.kind] || 'Work') + '</span></div>'
+      + '<span class="topbar-ann-pill' + (read || row.kind !== 'unsubmit' ? '' : ' is-fail') + '">' + prismSidebarEsc(pills[row.kind] || 'Work') + '</span></div>'
       + (meta ? '<div class="topbar-ann-meta">' + prismSidebarEsc(meta) + '</div>' : '')
       + '</a>';
   }).join('');
@@ -354,24 +376,34 @@ function prismBellShow(which) {
   if (work) work.hidden = mode !== 'grades';
 }
 
-function prismBellMarkWorkSeen() {
+function prismBellMarkOneWork(id) {
+  id = String(id || '');
+  if (!id) return;
   var work = window.__prismWorkNotices || [];
-  if (!work.length || work.every(function (row) { return String(row.seen) === '1'; })) return;
   window.__prismWorkNotices = work.map(function (row) {
+    if (String(row.id) !== id) return row;
     var next = {};
     Object.keys(row).forEach(function (key) { next[key] = row[key]; });
     next.seen = 1;
     return next;
   });
   prismAnnPaintCount(window.__prismAnnRows || []);
-  if (typeof PrismWork !== 'undefined' && PrismWork.seen) PrismWork.seen().catch(function () {});
+  prismBellRefreshCounts();
+  if (typeof PrismWork !== 'undefined' && PrismWork.seen) PrismWork.seen(id).catch(function () {});
 }
 
 function prismBellReveal(which) {
-  var mode = which === 'grades' ? 'grades' : 'announcements';
-  prismBellShow(mode);
-  if (mode === 'announcements' && window.__prismAnnReady) prismAnnMarkSeen(window.__prismAnnRows || []);
-  if (mode === 'grades') prismBellMarkWorkSeen();
+  prismBellShow(which === 'grades' ? 'grades' : 'announcements');
+}
+
+function prismBellRefreshCounts() {
+  var rows = window.__prismAnnRows || [];
+  var seen = prismAnnSeen();
+  var unreadAnn = rows.filter(function (row) { return seen.indexOf(prismAnnId(row)) === -1; }).length;
+  var alerts = prismGradeActive(window.__prismGradeAlertsRaw || []).length;
+  var work = (window.__prismWorkNotices || []).filter(function (row) { return String(row.seen) !== '1'; }).length;
+  prismBellCount(document.getElementById('prism-ann-filter-count'), unreadAnn);
+  prismBellCount(document.getElementById('prism-grade-filter-count'), alerts + work);
 }
 
 function prismBellCount(el, n) {
@@ -417,7 +449,7 @@ function prismOpenAnnouncements(btn) {
       list.innerHTML = '<div class="topbar-ann-empty">Announcements could not be loaded.</div>';
     } else {
       rows = rows || [];
-      annCount = rows.length;
+      annCount = rows.filter(function (row) { return prismAnnSeen().indexOf(prismAnnId(row)) === -1; }).length;
       window.__prismAnnRows = rows;
       if (rows.length) {
         var hold = document.createElement('div');
@@ -429,13 +461,13 @@ function prismOpenAnnouncements(btn) {
     }
     var gradeCount = 0;
     if (workList && student) {
-      var activeAlerts = prismGradeActive(alerts);
-      gradeCount = activeAlerts.length + work.length;
-      var graded = prismGradeItemsHtml(activeAlerts);
+      var unseenWork = work.filter(function (row) { return String(row.seen) !== '1'; }).length;
+      gradeCount = prismGradeActive(alerts).length + unseenWork;
+      var graded = prismGradeItemsHtml(alerts);
       if (work.length) graded += prismWorkItemsHtml(work);
-      workList.innerHTML = graded || '<div class="topbar-ann-empty">No new grades.</div>';
+      workList.innerHTML = graded || '<div class="topbar-ann-empty">No grades yet.</div>';
     } else if (workList && teacher) {
-      gradeCount = work.length;
+      gradeCount = work.filter(function (row) { return String(row.seen) !== '1'; }).length;
       workList.innerHTML = prismWorkItemsHtml(work);
     }
     window.__prismAnnReady = rows !== null;
@@ -485,9 +517,14 @@ function prismEnsureAnnouncements() {
       prismBellReveal(filter.getAttribute('data-bell'));
       return;
     }
-    var link = e.target && e.target.closest ? e.target.closest('a[data-grade-id]') : null;
-    if (!link) return;
-    prismGradeAck(link.getAttribute('data-grade-id'));
+    var item = e.target && e.target.closest ? e.target.closest('.topbar-ann-item') : null;
+    if (item) item.classList.add('is-read');
+    var grade = e.target && e.target.closest ? e.target.closest('a[data-grade-id]') : null;
+    if (grade) prismGradeAck(grade.getAttribute('data-grade-id'));
+    var notice = e.target && e.target.closest ? e.target.closest('a[data-notice-id]') : null;
+    if (notice) prismBellMarkOneWork(notice.getAttribute('data-notice-id'));
+    var ann = e.target && e.target.closest ? e.target.closest('[data-ann-id]') : null;
+    if (ann && !grade && !notice) prismAnnMarkOne(ann.getAttribute('data-ann-id'));
   });
   btn.addEventListener('click', function (e) {
     e.preventDefault();
