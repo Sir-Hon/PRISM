@@ -642,6 +642,7 @@ function refreshOpenClassPanel() {
   if (!panel || !activeDetailId) return;
   var tab = document.querySelector('.class-view-tab.active');
   panel.innerHTML = buildPanel(tab ? tab.dataset.tab : 'stream', activeDetailId);
+  prismFitTurnInNotes(panel);
 }
 
 function paintClassOverlay(classId, teacherId, subject, color) {
@@ -688,9 +689,11 @@ function paintClassOverlay(classId, teacherId, subject, color) {
       var panel = document.getElementById('class-panel-content');
       panel.innerHTML = buildPanel(btn.dataset.tab, classId);
       bindPeoplePeeks(panel);
+      prismFitTurnInNotes(panel);
     });
   });
   document.getElementById('class-panel-content').innerHTML = buildPanel('stream', classId);
+  prismFitTurnInNotes(document.getElementById('class-panel-content'));
   if (!reuse) overlay.scrollTop = 0;
 }
 
@@ -903,6 +906,7 @@ function showStudentClassTab(tab) {
   if (panel) {
     panel.innerHTML = buildPanel(tab, activeDetailId);
     bindPeoplePeeks(panel);
+    prismFitTurnInNotes(panel);
   }
 }
 
@@ -1030,14 +1034,18 @@ function studentIsImageMime(mime, name) {
   var ext = (String(name || '').split('.').pop() || '').toLowerCase();
   return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].indexOf(ext) >= 0;
 }
-/** Your work — Classroom-style “Files attached” + thumbnails. */
+function studentHasSubmission(sub) {
+  if (!sub) return false;
+  var json = sub.attachments_json != null ? String(sub.attachments_json).trim() : '';
+  return !!(sub.note || sub.link_url || sub.file_path || sub.file_name || sub.file_data || (json && json !== '[]' && json !== 'null'));
+}
 function studentSubmissionFilesHtml(sub) {
   if (!sub) return '';
   var parts = [];
   if (sub.link_url && String(sub.link_url).trim()) {
-    var lu = prismEscAttr(String(sub.link_url).trim());
-    parts.push('<div class="gc-files-section"><div class="gc-files-label">Link attached</div>'
-      + '<div class="gc-link-row"><div class="gc-attach-bar"></div><div class="gc-link-body"><a href="' + lu + '" target="_blank" rel="noopener">' + lu + '</a></div></div></div>');
+    var rawLink = String(sub.link_url).trim();
+    var href = typeof prismNormalizeHttpUrl === 'function' ? (prismNormalizeHttpUrl(rawLink) || rawLink) : rawLink;
+    parts.push('<a class="asgn-file-row" href="' + prismEscAttr(href) + '" target="_blank" rel="noopener">' + prismEscHtml(rawLink) + '</a>');
   }
   var items = [];
   var parsed = null;
@@ -1064,58 +1072,63 @@ function studentSubmissionFilesHtml(sub) {
   var inlineCount = 0;
   if (hasList) parsed.forEach(function(a) { if (a && a.inline) inlineCount++; });
 
-  var fileCards = [];
   items.forEach(function(it) {
-    var path = it.path, mime = it.mime, name = it.name || 'file';
-    var urlAbs = studentAbsUploadUrl(path);
-    var isImg = studentIsImageMime(mime, name);
-    var oj = 'onclick=\'prismOpenMaterialUrl(' + JSON.stringify(path) + ',' + JSON.stringify(mime) + ',' + JSON.stringify(name) + ')\'';
-    var thumb;
-    var kind = typeof prismMaterialKind === 'function' ? prismMaterialKind(mime, name, 'file') : '';
-    var extraPreview = '';
-    if (isImg && urlAbs) {
-      thumb = '<div class="gc-attach-preview" ' + oj + ' title="Open"><img src="' + prismEscAttr(urlAbs) + '" alt=""/></div>';
-    } else if (kind === 'video-file' && urlAbs) {
-      thumb = '<div class="gc-attach-preview gc-doc" ' + oj + ' title="Open"></div>';
-      extraPreview = '<video src="' + prismEscAttr(urlAbs) + '" controls style="width:100%;max-height:180px;border-radius:8px;margin-top:.4rem;background:#0f172a;"></video>';
-    } else {
-      var ext = (name.split('.').pop() || '').toLowerCase();
-      var em = '';
-      if (ext === 'pdf') em = '';
-      else if (['png', 'jpg', 'jpeg', 'gif', 'webp'].indexOf(ext) >= 0) em = '';
-      else if (['doc', 'docx'].indexOf(ext) >= 0) em = '';
-      else if (['ppt', 'pptx'].indexOf(ext) >= 0) em = '';
-      else if (['xls', 'xlsx', 'csv'].indexOf(ext) >= 0) em = '';
-      else if (['zip', 'rar', '7z'].indexOf(ext) >= 0) em = '';
-      thumb = '<div class="gc-attach-preview gc-doc" ' + oj + ' title="Open">' + em + '</div>';
-    }
-    fileCards.push('<div class="gc-attach-card"><div class="gc-attach-bar"></div>' + thumb
-      + '<div class="gc-attach-body"><div class="gc-attach-name">' + prismEscHtml(name) + '</div>'
-      + extraPreview
-      + '<div class="gc-attach-actions"><button type="button" class="gc-attach-open" ' + oj + '>View</button></div></div></div>');
+    var name = it.name || 'file';
+    parts.push('<button type="button" class="asgn-file-row" onclick=\'prismOpenMaterialUrl(' + JSON.stringify(it.path) + ',' + JSON.stringify(it.mime || '') + ',' + JSON.stringify(name) + ')\'>' + prismEscHtml(name) + '</button>');
   });
   if ((sub.file_data || sub.file_name) && !items.length) {
     var fn = prismEscHtml(sub.file_name || 'Submitted file');
-    var viewBtn = sub.file_data
-      ? '<div class="gc-attach-actions"><button type="button" class="gc-attach-open student-sub-dl-btn">View</button></div>'
+    var openInline = sub.file_data
+      ? ' onclick=\'prismOpenMaterialUrl(' + JSON.stringify(sub.file_data) + ',' + JSON.stringify(sub.mime_type || '') + ',' + JSON.stringify(sub.file_name || 'submission') + ')\''
       : '';
-    fileCards.push('<div class="gc-attach-card"><div class="gc-attach-bar"></div><div class="gc-attach-preview gc-doc"></div>'
-      + '<div class="gc-attach-body"><div class="gc-attach-name">' + fn + '</div>'
-      + viewBtn + '</div></div>');
-  } else if (inlineCount > 0 && !items.length && !sub.file_data) {
+    parts.push('<button type="button" class="asgn-file-row student-sub-dl-btn"' + openInline + '>' + fn + '</button>');
+  } else if (inlineCount > 0 && !items.length && !sub.file_data && parsed) {
     parsed.forEach(function(a) {
-      if (a && a.inline) {
-        fileCards.push('<div class="gc-attach-card"><div class="gc-attach-bar"></div><div class="gc-attach-preview gc-doc"></div>'
-          + '<div class="gc-attach-body"><div class="gc-attach-name">' + prismEscHtml(a.name || 'file') + '</div>'
-          + '<div class="gc-attach-actions"><span style="font-size:.72rem;color:#5f6368;">No separate file on server</span></div></div></div>');
-      }
+      if (a && a.inline) parts.push('<div class="asgn-file-row">' + prismEscHtml(a.name || 'file') + '</div>');
     });
   }
-  if (fileCards.length) {
-    var n = fileCards.length;
-    parts.push('<div class="gc-files-section"><div class="gc-files-label">Files attached' + (n > 1 ? ' · ' + n : '') + '</div>' + fileCards.join('') + '</div>');
-  }
   return parts.join('');
+}
+function studentTurnInBlock(classId, a) {
+  var sid = asgnDomId(a.id);
+  var sub = getSubmissionMap(classId)[String(a.id)];
+  var hasSub = studentHasSubmission(sub);
+  var lock = typeof prismWorkLockReason === 'function' ? prismWorkLockReason(a) : '';
+  if (!hasSub && lock) {
+    return '<p class="asgn-lock">' + (lock === 'closed'
+      ? 'Your teacher closed this assignment.'
+      : 'The deadline has passed. Contact your teacher if you still need to turn this in.') + '</p>';
+  }
+  if (hasSub) {
+    var note = sub.note ? String(sub.note).trim() : '';
+    var noteHtml = note
+      ? '<div class="asgn-done-note">' + (typeof prismLinkifyHtml === 'function' ? prismLinkifyHtml(note) : prismEscHtml(note)) + '</div>'
+      : '';
+    var actions = '<button type="button" class="asgn-send is-done" disabled>Turned in</button>';
+    if (!lock) {
+      actions += '<button type="button" class="asgn-unsubmit" onclick=\'unsubmitStudentAssignment(' + JSON.stringify(classId) + ',' + JSON.stringify(a.id) + ')\'>Unsubmit</button>';
+    }
+    return '<div class="asgn-turnin is-done">'
+      + '<div class="asgn-turnin-title">Your work</div>'
+      + noteHtml
+      + studentSubmissionFilesHtml(sub)
+      + '<div class="asgn-actions">' + actions + '</div>'
+      + '</div>';
+  }
+  var pickOnchange = 'onStudentAsgnFilesChosen(' + JSON.stringify(classId) + ',' + JSON.stringify(a.id) + ',this)';
+  return '<div class="asgn-turnin">'
+    + '<div class="asgn-turnin-title">Your work</div>'
+    + '<textarea id="asgn-note-' + sid + '" rows="8" placeholder="Write your response…" oninput="prismFitTurnInNote(this)"></textarea>'
+    + '<div id="asgn-file-chosen-' + sid + '" class="pf-chips" style="display:none;"></div>'
+    + '<div class="asgn-row">'
+    + '<label class="asgn-link-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1.1l2.8-2.8a5 5 0 0 0-7.1-7.1L11 4.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M14 11a5 5 0 0 0-7.1-.1L4.1 13.7a5 5 0 0 0 7.1 7.1L13 19.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
+    + '<input type="url" id="asgn-link-' + sid + '" placeholder="Paste a link"/></label>'
+    + '<button type="button" class="asgn-tool" title="Attach up to 5 files" aria-label="Attach files" onclick="document.getElementById(\'asgn-file-' + sid + '\').click()">'
+    + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6l-8.5 8.5a5 5 0 0 1-7.1-7.1l8.5-8.5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-2.8-2.8l7.8-7.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>'
+    + '<button type="button" class="asgn-send" id="asgn-submit-' + sid + '" onclick=\'submitStudentAssignment(' + JSON.stringify(classId) + ',' + JSON.stringify(a.id) + ')\'>Turn in</button>'
+    + '</div>'
+    + '<input type="file" id="asgn-file-' + sid + '" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.txt,.png,.jpg,.jpeg,.gif,.webp,.svg,.bmp,.mp4,.webm,.mov,.ogg,.ogv,.zip" style="display:none;" onchange=\'' + pickOnchange + '\'/>'
+    + '</div>';
 }
 window.__studentAsgnPickedFiles = window.__studentAsgnPickedFiles || {};
 function studentAsgnFileKey(classId, asgnId) {
@@ -1171,6 +1184,25 @@ function onStudentAsgnFilesChosen(classId, asgnId, input) {
   paintStudentPickedFiles(classId, asgnId);
 }
 
+async function refreshStudentWorkView(classId, asgnId) {
+  window.__streamFocusAsgn = String(asgnId);
+  closeStudentAssignmentModal();
+  await syncStudentClassContent(classId);
+  var ov = document.getElementById('class-view-overlay');
+  if (ov && String(activeDetailId) === String(classId)) {
+    var activeTab = ov.querySelector('.class-view-tab.active');
+    var tab = activeTab ? activeTab.dataset.tab : 'stream';
+    var el = document.getElementById('class-panel-content');
+    if (el) {
+      el.innerHTML = buildPanel(tab, classId);
+      bindPeoplePeeks(el);
+      prismFitTurnInNotes(el);
+    }
+  }
+  var focused = document.getElementById('stream-asgn-' + asgnDomId(asgnId));
+  if (focused && focused.scrollIntoView) focused.scrollIntoView({ block: 'nearest' });
+}
+
 /** Submit note/link/files to API, reload class data, refresh open overlay panel if still on this class. */
 async function submitStudentAssignment(classId, asgnId) {
   var sid = asgnDomId(asgnId);
@@ -1195,23 +1227,34 @@ async function submitStudentAssignment(classId, asgnId) {
   try {
     await PrismSubmissions.submit(payload);
     window.__studentAsgnPickedFiles[studentAsgnFileKey(classId, asgnId)] = [];
-    alert('Work submitted.');
-    closeStudentAssignmentModal();
-    await syncStudentClassContent(classId);
-    var ov = document.getElementById('class-view-overlay');
-    if (ov && activeDetailId === classId) {
-      var activeTab = ov.querySelector('.class-view-tab.active');
-      var tab = activeTab ? activeTab.dataset.tab : 'asgn';
-      var el = document.getElementById('class-panel-content');
-      if (el) {
-        el.innerHTML = buildPanel(tab, classId);
-        bindPeoplePeeks(el);
-      }
-    }
+    await refreshStudentWorkView(classId, asgnId);
   } catch (err) {
     alert(err.message || 'Could not submit.');
   } finally {
     if (typeof prismSetBusy === 'function') prismSetBusy(submitBtn, false);
+  }
+}
+
+async function unsubmitStudentAssignment(classId, asgnId) {
+  if (!confirm('Unsubmit this work? It comes off the assignment, and you can turn it in again before the deadline.')) return;
+  var btn = document.querySelector('#class-panel-content .asgn-unsubmit, #student-asgn-modal-overlay .asgn-unsubmit');
+  if (typeof prismSetBusy === 'function') prismSetBusy(btn, true, 'Unsubmitting…');
+  try {
+    await PrismSubmissions.unsubmit({ assignment_id: asgnId, class_id: classId });
+    try {
+      var key = 'prism_asgn_mine_' + STUDENT_ID + '_' + classId;
+      var rows = JSON.parse(localStorage.getItem(key) || '[]');
+      rows = (rows || []).filter(function (r) {
+        var aid = r.assignment_id != null ? String(r.assignment_id) : (r.assignmentId != null ? String(r.assignmentId) : '');
+        return aid !== String(asgnId);
+      });
+      localStorage.setItem(key, JSON.stringify(rows));
+    } catch (e) {}
+    await refreshStudentWorkView(classId, asgnId);
+  } catch (err) {
+    alert(err.message || 'Could not unsubmit.');
+  } finally {
+    if (typeof prismSetBusy === 'function') prismSetBusy(btn, false);
   }
 }
 
@@ -1251,7 +1294,7 @@ function resolveStudentStreamAssignment(classId, p) {
 }
 
 function studentWorkState(a, sub) {
-  var hasSub = sub && (sub.note || sub.link_url || sub.file_path || sub.file_name || sub.file_data || sub.attachments_json);
+  var hasSub = studentHasSubmission(sub);
   var lock = typeof prismWorkLockReason === 'function' ? prismWorkLockReason(a) : '';
   var dueLine = a.due && typeof prismFormatAssignmentDue === 'function' ? prismFormatAssignmentDue(a.due, a.due_time) : (a.due || '');
   if (hasSub) return { key: 'done', label: 'Turned in', rank: 2 };
@@ -1260,20 +1303,32 @@ function studentWorkState(a, sub) {
   return { key: 'due', label: dueLine ? ('Due ' + dueLine) : 'Due', rank: 1 };
 }
 
+function prismFitTurnInNote(el) {
+  if (!el) return;
+  el.style.height = 'auto';
+  var next = el.scrollHeight;
+  if (!next) return;
+  el.style.height = (next + 4) + 'px';
+}
+function prismFitTurnInNotes(root) {
+  var scope = root && root.querySelectorAll ? root : document;
+  function run() {
+    scope.querySelectorAll('.asgn-turnin textarea').forEach(prismFitTurnInNote);
+  }
+  run();
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+}
 function studentAssignmentStreamHtml(classId, a, startOpen) {
-  var sid = asgnDomId(a.id);
   var sub = getSubmissionMap(classId)[String(a.id)];
-  var hasSub = sub && (sub.note || sub.link_url || sub.file_path || sub.file_name || sub.file_data || sub.attachments_json);
   var state = studentWorkState(a, sub);
   var dueLine = a.due && typeof prismFormatAssignmentDue === 'function' ? prismFormatAssignmentDue(a.due, a.due_time) : (a.due || '');
-  var overdue = state.key === 'missing';
   var instructions = String(a.instructions || '').trim();
   var metaBits = [];
   if (a.pts) metaBits.push(a.pts + ' points');
   metaBits.push(dueLine ? ('Due ' + dueLine) : 'No due date');
   if (sub && sub.score != null && sub.score !== '') metaBits.push('Score ' + sub.score + (a.pts ? (' / ' + a.pts) : ''));
   if (state.key !== 'due') metaBits.push(state.label);
-  var html = '<details class="student-mat-acc"' + (startOpen ? ' open' : '') + '>'
+  var html = '<details class="student-mat-acc"' + (startOpen ? ' open' : '') + ' ontoggle="prismFitTurnInNotes(this)">'
     + '<summary><div class="mat-icon-box" style="background:#fce7f3;">ASG</div>'
     + '<div class="mat-info"><div class="mat-title">' + prismEscHtml(a.title || 'Assignment') + '</div>'
     + '<div class="mat-meta">' + prismEscHtml(metaBits.join(' · ')) + '</div></div></summary>'
@@ -1287,35 +1342,9 @@ function studentAssignmentStreamHtml(classId, a, startOpen) {
     html += embedded || ('<a class="student-mat-link" href="' + prismEscAttr(href) + '" target="_blank" rel="noopener">' + prismEscHtml(href) + '</a>');
   }
   if (a.attach_file_path) {
-    html += studentMaterialAttachHtml(classId, {
-      file_path: a.attach_file_path,
-      file_name: a.attach_file_name || 'Attachment',
-      mime_type: a.attach_mime || '',
-      type: 'file'
-    });
+    html += '<button type="button" class="asgn-file-row" onclick=\'prismOpenMaterialUrl(' + JSON.stringify(a.attach_file_path) + ',' + JSON.stringify(a.attach_mime || '') + ',' + JSON.stringify(a.attach_file_name || 'Attachment') + ')\'>' + prismEscHtml(a.attach_file_name || 'Attachment') + '</button>';
   }
-  if (hasSub) html += studentSubmissionFilesHtml(sub);
-  var lock = typeof prismWorkLockReason === 'function' ? prismWorkLockReason(a) : '';
-  if (lock && !hasSub) {
-    html += '<div style="font-size:.82rem;color:#991b1b;margin-top:.75rem;">' + (lock === 'closed'
-      ? 'Your teacher closed this assignment.'
-      : 'This work is missing. Contact your teacher if you need to turn it in late.') + '</div>';
-  } else if (!lock) {
-    var pickOnchange = 'onStudentAsgnFilesChosen(' + JSON.stringify(classId) + ',' + JSON.stringify(a.id) + ',this)';
-    html += '<div class="asgn-turnin">'
-      + '<div class="asgn-turnin-title">Your work</div>'
-      + '<textarea id="asgn-note-' + sid + '" placeholder="Write your response…">' + prismEscHtml(hasSub && sub.note ? sub.note : '') + '</textarea>'
-      + '<div class="asgn-row">'
-      + '<label class="asgn-link-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1.1l2.8-2.8a5 5 0 0 0-7.1-7.1L11 4.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M14 11a5 5 0 0 0-7.1-.1L4.1 13.7a5 5 0 0 0 7.1 7.1L13 19.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
-      + '<input type="url" id="asgn-link-' + sid + '" placeholder="Paste a link" value="' + prismEscAttr(hasSub && sub.link_url ? sub.link_url : '') + '"/></label>'
-      + '<button type="button" class="asgn-tool" title="Attach up to 5 files" aria-label="Attach files" onclick="document.getElementById(\'asgn-file-' + sid + '\').click()">'
-      + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6l-8.5 8.5a5 5 0 0 1-7.1-7.1l8.5-8.5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-2.8-2.8l7.8-7.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>'
-      + '</div>'
-      + '<div id="asgn-file-chosen-' + sid + '" class="pf-chips" style="display:none;"></div>'
-      + '<input type="file" id="asgn-file-' + sid + '" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.txt,.png,.jpg,.jpeg,.gif,.webp,.svg,.bmp,.mp4,.webm,.mov,.ogg,.ogv,.zip" style="display:none;" onchange=\'' + pickOnchange + '\'/>'
-      + '<button type="button" class="asgn-send" id="asgn-submit-' + sid + '" onclick=\'submitStudentAssignment(' + JSON.stringify(classId) + ',' + JSON.stringify(a.id) + ')\'>Turn in</button>'
-      + '</div>';
-  }
+  html += studentTurnInBlock(classId, a);
   return html + '</div></details>';
 }
 
@@ -1449,20 +1478,7 @@ async function openStudentAssignmentModal(classId, asgnId) {
   }
   a = normalizeAssignmentForUI(a);
   closeStudentAssignmentModal();
-  var lock = typeof prismWorkLockReason === 'function' ? prismWorkLockReason(a) : '';
-  var overdue = lock === 'deadline' || lock === 'closed';
   var dueLine = a.due && typeof prismFormatAssignmentDue === 'function' ? prismFormatAssignmentDue(a.due, a.due_time) : a.due;
-  var sid = asgnDomId(a.id);
-  var subMap = getSubmissionMap(classId);
-  var sub = subMap[String(a.id)];
-  var hasSub = sub && (sub.note || sub.link_url || sub.file_path || sub.file_name || sub.file_data || sub.attachments_json);
-  var existingFilesBlock = '';
-  if (hasSub && (sub.file_path || sub.file_name || sub.file_data || sub.link_url || (sub.attachments_json && String(sub.attachments_json).trim() && String(sub.attachments_json).trim() !== '[]'))) {
-    existingFilesBlock = '<div style="margin:.55rem 0 0;">'
-      + '<p style="font-size:.72rem;color:#6b7280;margin:0 0 .5rem;line-height:1.45;">Your submission:</p>'
-      + studentSubmissionFilesHtml(sub)
-      + '</div>';
-  }
   var instRaw = a.instructions || '';
   var instructionsBlock = '';
   if (String(instRaw).trim()) {
@@ -1496,42 +1512,10 @@ async function openStudentAssignmentModal(classId, asgnId) {
     } else if (attachKind === 'video-file') {
       teacherRefInner += '<video src="' + prismEscAttr(absAttach) + '" controls style="width:100%;max-height:240px;border-radius:10px;margin-top:.5rem;background:#0f172a;"></video>';
     }
-    teacherRefInner += '<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0 0;align-items:center;"><span style="font-size:.75rem;color:#64748b;font-weight:600;">Teacher file</span>'
-      + '<button type="button" onclick=\'prismOpenMaterialUrl(' + JSON.stringify(attachPath) + ',' + JSON.stringify(a.attach_mime || '') + ',' + JSON.stringify(a.attach_file_name || '') + ')\' style="padding:.35rem .8rem;border-radius:9px;background:#7c3aed;color:#fff;font-size:.76rem;font-weight:700;border:none;cursor:pointer;">View</button></div>';
+    teacherRefInner += '<button type="button" class="asgn-file-row" onclick=\'prismOpenMaterialUrl(' + JSON.stringify(attachPath) + ',' + JSON.stringify(a.attach_mime || '') + ',' + JSON.stringify(a.attach_file_name || 'Attachment') + ')\'>' + prismEscHtml(a.attach_file_name || 'Attachment') + '</button>';
   }
-  var teacherRef = '';
-  if (teacherRefInner) {
-    teacherRef = '<div style="margin-top:.85rem;padding:.85rem 1rem;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">'
-      + '<div style="font-size:.72rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.04em;margin-bottom:.45rem;">Reference materials</div>'
-      + teacherRefInner + '</div>';
-  }
-  var submitBlock = '';
-  if (overdue) {
-    submitBlock = '<div style="font-size:.78rem;color:#991b1b;margin-top:.75rem;padding-top:.65rem;border-top:1px dashed #fecdd3;">' + (lock === 'closed'
-      ? 'Your teacher closed this assignment.'
-      : 'Deadline passed — contact your teacher if you need to submit late.') + '</div>';
-  } else {
-    var statusLine = '';
-    if (hasSub && sub.submitted_at) {
-      statusLine = '<div style="font-size:.8rem;color:#059669;font-weight:700;margin:.65rem 0 .35rem;"> Turned in · ' + new Date(sub.submitted_at).toLocaleString() + '</div>';
-    }
-    var pickOnchange = 'onStudentAsgnFilesChosen(' + JSON.stringify(classId) + ',' + JSON.stringify(a.id) + ',this)';
-    submitBlock = statusLine
-      + existingFilesBlock
-      + '<div class="asgn-turnin">'
-      + '<div class="asgn-turnin-title">Your work</div>'
-      + '<textarea id="asgn-note-' + sid + '" placeholder="Write your response…">' + prismEscHtml(hasSub && sub.note ? sub.note : '') + '</textarea>'
-      + '<div class="asgn-row">'
-      + '<label class="asgn-link-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1.1l2.8-2.8a5 5 0 0 0-7.1-7.1L11 4.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M14 11a5 5 0 0 0-7.1-.1L4.1 13.7a5 5 0 0 0 7.1 7.1L13 19.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
-      + '<input type="url" id="asgn-link-' + sid + '" placeholder="Paste a link" value="' + prismEscAttr(hasSub && sub.link_url ? sub.link_url : '') + '"/></label>'
-      + '<button type="button" class="asgn-tool" title="Attach up to 5 files" aria-label="Attach files" onclick="document.getElementById(\'asgn-file-' + sid + '\').click()">'
-      + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6l-8.5 8.5a5 5 0 0 1-7.1-7.1l8.5-8.5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-2.8-2.8l7.8-7.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>'
-      + '</div>'
-      + '<div id="asgn-file-chosen-' + sid + '" class="pf-chips" style="display:none;"></div>'
-      + '<input type="file" id="asgn-file-' + sid + '" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.txt,.png,.jpg,.jpeg,.gif,.webp,.svg,.bmp,.mp4,.webm,.mov,.ogg,.ogv,.zip" style="display:none;" onchange=\'' + pickOnchange + '\'/>'
-      + '<button type="button" class="asgn-send" id="asgn-submit-' + sid + '" onclick=\'submitStudentAssignment(' + JSON.stringify(classId) + ',' + JSON.stringify(a.id) + ')\'>Turn in</button>'
-      + '</div>';
-  }
+  var teacherRef = teacherRefInner;
+  var submitBlock = studentTurnInBlock(classId, a);
   var inner = '<div class="student-asgn-modal" role="dialog" aria-modal="true" aria-labelledby="student-asgn-modal-title">'
     + '<button type="button" class="student-asgn-modal-close" onclick="closeStudentAssignmentModal()" aria-label="Close">×</button>'
     + '<div style="display:flex;align-items:flex-start;gap:.75rem;padding-right:1.5rem;">'
@@ -1552,13 +1536,7 @@ async function openStudentAssignmentModal(classId, asgnId) {
   });
   document.body.appendChild(overlay);
   document.body.style.overflow = 'hidden';
-  if (hasSub && sub.file_data) {
-    overlay.querySelectorAll('.student-sub-dl-btn').forEach(function(dlBtn) {
-      dlBtn.onclick = function() {
-        if (typeof prismOpenMaterialUrl === 'function') prismOpenMaterialUrl(sub.file_data, sub.mime_type || '', sub.file_name || 'submission');
-      };
-    });
-  }
+  prismFitTurnInNotes(overlay);
   window.__studentAsgnModalEsc = function(e) {
     if (e.key === 'Escape') closeStudentAssignmentModal();
   };

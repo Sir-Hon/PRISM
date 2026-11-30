@@ -51,7 +51,8 @@ function QG_renderBrowse() {
   if (QG_section == null) {
     if (typeof paintSectionCards === 'function') {
       paintSectionCards(browse, function (sec) {
-        QG_section = sec;
+        if (typeof syncOpenSection === 'function') syncOpenSection(sec);
+        else QG_section = sec;
         QG_type = '';
         QG_renderBrowse();
       }, 'No students enrolled yet.');
@@ -60,7 +61,8 @@ function QG_renderBrowse() {
   }
   browse.innerHTML = '';
   browse.appendChild(QG_backButton('Sections', function () {
-    QG_section = null;
+    if (typeof clearOpenSection === 'function') clearOpenSection();
+    else QG_section = null;
     QG_type = '';
     QG_renderBrowse();
   }));
@@ -277,14 +279,6 @@ function QG_back() {
   var detail = document.getElementById('grade-detail');
   if (detail) detail.innerHTML = '';
   QG_renderBrowse();
-}
-function QG_studentPicker() {
-  var options = QG_people().map(function (person) {
-    var name = typeof prismFormalName === 'function' ? prismFormalName(person.name) : (person.name || person.id);
-    var selected = String(person.id) === String(QG_openStudent) ? ' selected' : '';
-    return '<option value="' + QG_esc(person.id) + '"' + selected + '>' + QG_esc(name) + '</option>';
-  }).join('');
-  return '<div class="sheet-bar qg-student-nav"><label>Student<select id="qg-student-pick" onchange="QG_showStudent(this.value)">' + options + '</select></label></div>';
 }
 var QG_presetUsed = false;
 
@@ -504,7 +498,10 @@ async function QG_loadScores() {
           taken_at: row.submitted_at,
           note: row.note || '',
           link_url: row.link_url || '',
-          file_name: row.file_name || ''
+          file_name: row.file_name || '',
+          file_path: row.file_path || '',
+          mime_type: row.mime_type || '',
+          attachments_json: row.attachments_json || ''
         };
       });
     } catch (e) {
@@ -741,8 +738,7 @@ function QG_showStudent(studentId) {
   if (!quiz || !person || !detail) return;
   QG_openStudent = studentId;
   if (!row) {
-    detail.innerHTML = '<div class="qg-detail-head">' + QG_studentPicker() + '</div>'
-      + QG_leaveHtml(studentId)
+    detail.innerHTML = QG_leaveHtml(studentId)
       + '<p class="qg-empty">No submission yet.</p>';
     QG_markOpenStudent();
     return;
@@ -757,16 +753,16 @@ function QG_showStudent(studentId) {
     var status = auto.review && !saved.length ? 'Needs review' : (judged >= auto.max && auto.max > 0 ? 'Correct' : (judged > 0 ? 'Partial' : 'Incorrect'));
     var cls = auto.review && !saved.length ? 'qg-wait' : (judged >= auto.max && auto.max > 0 ? 'qg-ok' : (judged > 0 ? 'qg-wait' : 'qg-bad'));
     return '<article class="qg-item ' + cls + '">'
-      + '<div class="qg-status">' + status + '</div>'
+      + '<div class="qg-item-top"><div class="qg-status">' + status + '</div>'
+      + '<label>Points <input type="number" min="0" max="' + auto.max + '" data-qg-i="' + i + '" value="' + awarded + '"> / ' + auto.max + '</label></div>'
       + '<h4>' + (i + 1) + '. ' + QG_esc(q.question || q.q || 'Question') + '</h4>'
       + ((q.type || 'mc') === 'match'
         ? QG_matchHtml(q, answers[i])
-        : '<p><b>Student:</b> ' + QG_esc(QG_answerText(q, answers[i])) + '</p>')
+        : '<p>' + QG_esc(QG_answerText(q, answers[i])) + '</p>')
       + (auto.detail ? '<p class="qg-key">' + QG_esc(auto.detail) + '</p>' : '')
-      + '<label>Points <input type="number" min="0" max="' + auto.max + '" data-qg-i="' + i + '" value="' + awarded + '"> / ' + auto.max + '</label>'
       + '</article>';
   }).join('');
-  detail.innerHTML = '<div class="qg-detail-head">' + QG_studentPicker() + '<button type="button" class="t-btn" id="qg-save">Save scores</button></div>'
+  detail.innerHTML = '<div class="qg-review-bar"><button type="button" class="t-btn" id="qg-save">Save scores</button></div>'
     + QG_leaveHtml(studentId)
     + (blocks || '<p class="qg-empty">This quiz has no questions to review.</p>')
     + '<p class="qg-note" id="qg-note"></p>';
@@ -781,6 +777,32 @@ function QG_safeLink(url) {
   if (typeof prismNormalizeHttpUrl === 'function') return prismNormalizeHttpUrl(raw) || '';
   return /^https?:\/\//i.test(raw) ? raw : '';
 }
+function QG_fileUrl(path) {
+  if (!path) return '';
+  if (typeof prismResolveUploadUrl === 'function') return prismResolveUploadUrl(path);
+  return path;
+}
+function QG_fileBlock(file) {
+  var name = file.name || file.file_name || 'File';
+  var mime = file.mime || file.mime_type || '';
+  var path = file.path || file.file_path || '';
+  var url = QG_fileUrl(path);
+  var ext = typeof prismFileExt === 'function' ? prismFileExt(name) : '';
+  var kind = typeof prismMaterialKind === 'function' ? prismMaterialKind(mime, name, 'file') : '';
+  var bar = '<div class="qg-work-file-bar"><span>' + QG_esc(name) + '</span>'
+    + '<button type="button" class="t-btn qg-file" data-path="' + QG_esc(path) + '" data-mime="' + QG_esc(mime) + '" data-name="' + QG_esc(name) + '">Open</button></div>';
+  var body = '';
+  if ((kind === 'pdf' || ext === 'pdf' || mime === 'application/pdf') && url) {
+    body = '<iframe class="qg-file-frame" src="' + QG_esc(url) + '" title="' + QG_esc(name) + '"></iframe>';
+  } else if ((kind === 'image' || /^image\//i.test(mime)) && url) {
+    body = '<img class="qg-file-img" src="' + QG_esc(url) + '" alt="' + QG_esc(name) + '">';
+  } else if ((kind === 'video-file' || /^video\//i.test(mime)) && url) {
+    body = '<video class="qg-file-frame" src="' + QG_esc(url) + '" controls></video>';
+  } else if ((ext === 'txt' || /^text\//i.test(mime)) && url) {
+    body = '<iframe class="qg-file-frame" src="' + QG_esc(url) + '" title="' + QG_esc(name) + '"></iframe>';
+  }
+  return '<div class="qg-work-file">' + bar + body + '</div>';
+}
 function QG_showAssignment(studentId) {
   var assignment = QG_currentAssignment();
   var person = QG_people().find(function (p) { return String(p.id) === String(studentId); });
@@ -789,38 +811,37 @@ function QG_showAssignment(studentId) {
   if (!assignment || !person || !detail) return;
   QG_openStudent = studentId;
   if (!row) {
-    detail.innerHTML = '<div class="qg-detail-head">' + QG_studentPicker() + '</div><p class="qg-empty">No submission yet.</p>';
+    detail.innerHTML = '<p class="qg-empty">No submission yet.</p>';
     QG_markOpenStudent();
     return;
   }
   var total = parseInt(assignment.points || assignment.pts, 10) || 0;
   var href = QG_safeLink(row.link_url);
   var bits = '';
-  if (row.note) bits += '<p>' + QG_esc(row.note) + '</p>';
-  if (href) bits += '<p><a href="' + QG_esc(href) + '" target="_blank" rel="noopener">Open the submitted link</a></p>';
+  if (row.note) {
+    var noteHtml = typeof prismLinkifyHtml === 'function' ? prismLinkifyHtml(row.note) : QG_esc(row.note);
+    bits += '<div class="qg-work-note">' + noteHtml + '</div>';
+  }
+  if (href) bits += '<p class="qg-work-link"><a href="' + QG_esc(href) + '" target="_blank" rel="noopener">' + QG_esc(href) + '</a></p>';
   var files = [];
   try {
     var rawFiles = row.attachments_json;
     var parsedFiles = typeof rawFiles === 'string' ? JSON.parse(rawFiles || '[]') : rawFiles;
     if (Array.isArray(parsedFiles)) {
       parsedFiles.forEach(function (file) {
-        if (file && file.path) files.push(file);
+        if (file && (file.path || file.file_path)) files.push(file);
       });
     }
   } catch (eFiles) { files = []; }
   if (!files.length && row.file_path) files.push({ path: row.file_path, mime: row.mime_type || '', name: row.file_name || 'File' });
-  if (files.length) {
-    bits += '<div class="qg-files">' + files.map(function (file) {
-      return '<button type="button" class="t-btn qg-file" data-path="' + QG_esc(file.path) + '" data-mime="' + QG_esc(file.mime || '') + '" data-name="' + QG_esc(file.name || 'File') + '">View ' + QG_esc(file.name || 'file') + '</button>';
-    }).join(' ') + '</div>';
-  } else if (row.file_data) {
-    bits += '<p><button type="button" class="t-btn" id="qg-legacy-file">View ' + QG_esc(row.file_name || 'file') + '</button></p>';
-  } else if (row.file_name) {
-    bits += '<p>File: ' + QG_esc(row.file_name) + '</p>';
-  }
-  detail.innerHTML = '<div class="qg-detail-head">' + QG_studentPicker() + '<button type="button" class="t-btn" id="qg-save">Save score</button></div>'
+  if (files.length) bits += files.map(QG_fileBlock).join('');
+  else if (row.file_name) bits += '<p class="qg-note">' + QG_esc(row.file_name) + ' is not stored as a file that can be opened here.</p>';
+  var score = '<div class="qg-review-bar"><div class="qg-review-score"><label>Score <input type="number" min="0"'
+    + (total ? ' max="' + total + '"' : '') + ' id="qg-asgn-score" value="' + (QG_hasScore(row) ? QG_esc(row.score) : '') + '">'
+    + (total ? '<span>/ ' + total + '</span>' : '') + '</label>'
+    + '<button type="button" class="t-btn" id="qg-save">Save</button></div></div>';
+  detail.innerHTML = score
     + (bits || '<p class="qg-note">No note or file was attached.</p>')
-    + '<label>Points <input type="number" min="0"' + (total ? ' max="' + total + '"' : '') + ' id="qg-asgn-score" value="' + (QG_hasScore(row) ? QG_esc(row.score) : '') + '">' + (total ? ' / ' + total : '') + '</label>'
     + '<p class="qg-note" id="qg-note"></p>';
   var save = document.getElementById('qg-save');
   if (save) save.onclick = function () { QG_saveAssignment(studentId); };
@@ -829,12 +850,6 @@ function QG_showAssignment(studentId) {
       if (typeof prismOpenMaterialUrl === 'function') prismOpenMaterialUrl(btn.getAttribute('data-path'), btn.getAttribute('data-mime'), btn.getAttribute('data-name'));
     };
   });
-  var legacy = document.getElementById('qg-legacy-file');
-  if (legacy && row.file_data) {
-    legacy.onclick = function () {
-      if (typeof prismOpenMaterialUrl === 'function') prismOpenMaterialUrl(row.file_data, row.mime_type || '', row.file_name || 'submission');
-    };
-  }
   QG_markOpenStudent();
 }
 async function QG_saveAssignment(studentId) {

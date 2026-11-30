@@ -457,7 +457,7 @@ function initSidebar(activePage) {
               '<span class="sidebar-class-name">' + prismSidebarEsc(cls.subject) + '</span>';
             btn.onclick = function () {
               if (typeof switchTeacherClass === 'function') {
-                switchTeacherClass(cls.id);
+                switchTeacherClass(cls.id, false, cls.color);
                 return;
               }
               window.location.href = 'teacher-class.html?class=' + encodeURIComponent(cls.id);

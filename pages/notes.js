@@ -1,21 +1,92 @@
 /** Page script for notes.html — keep HTML in the .html file. */
-const NB_COLORS = ['#e74c3c','#6d28d9','#f1c40f','#2ecc71','#1abc9c','#3498db','#9b59b6','#e91e63','#607d8b','#795548'];
+const NB_DESIGNS = [
+  { id:'ember', color:'#e74c3c', bg:'linear-gradient(90deg, rgba(0,0,0,.22) 0 12px, transparent 12px), radial-gradient(circle at 84% 16%, rgba(255,214,150,.5), transparent 34%), repeating-linear-gradient(135deg, rgba(255,255,255,.16) 0 2px, transparent 2px 11px), linear-gradient(150deg, #fb923c, #e74c3c 42%, #7f1d1d)' },
+  { id:'violet', color:'#6d28d9', bg:'linear-gradient(90deg, rgba(0,0,0,.22) 0 12px, transparent 12px), radial-gradient(circle at 18% 82%, rgba(255,255,255,.26), transparent 36%), radial-gradient(circle at 88% 10%, rgba(196,181,253,.75), transparent 32%), linear-gradient(160deg, #8b5cf6, #5b21b6 55%, #1e1b4b)' },
+  { id:'gold', color:'#f1c40f', bg:'linear-gradient(90deg, rgba(0,0,0,.2) 0 12px, transparent 12px), repeating-linear-gradient(115deg, rgba(255,255,255,.2) 0 8px, transparent 8px 16px), linear-gradient(145deg, #f59e0b, #d97706 42%, #78350f)' },
+  { id:'grove', color:'#2ecc71', bg:'linear-gradient(90deg, rgba(0,0,0,.2) 0 12px, transparent 12px), radial-gradient(circle, rgba(255,255,255,.26) 1.2px, transparent 1.4px) 0 0 / 14px 14px, linear-gradient(160deg, #34d399, #059669 46%, #064e3b)' },
+  { id:'lagoon', color:'#1abc9c', bg:'linear-gradient(90deg, rgba(0,0,0,.2) 0 12px, transparent 12px), repeating-radial-gradient(circle at 0 130%, rgba(255,255,255,.18) 0 8px, transparent 8px 18px), linear-gradient(155deg, #5eead4, #0d9488 48%, #134e4a)' },
+  { id:'ocean', color:'#3498db', bg:'linear-gradient(90deg, rgba(0,0,0,.2) 0 12px, transparent 12px), repeating-linear-gradient(180deg, rgba(255,255,255,.16) 0 10px, transparent 10px 22px), linear-gradient(150deg, #7dd3fc, #0284c7 46%, #0c4a6e)' },
+  { id:'plum', color:'#9b59b6', bg:'linear-gradient(90deg, rgba(0,0,0,.22) 0 12px, transparent 12px), repeating-linear-gradient(45deg, rgba(255,255,255,.14) 0 1px, transparent 1px 12px), repeating-linear-gradient(-45deg, rgba(255,255,255,.14) 0 1px, transparent 1px 12px), linear-gradient(155deg, #e879f9, #9333ea 42%, #4c1d95)' },
+  { id:'bloom', color:'#e91e63', bg:'linear-gradient(90deg, rgba(0,0,0,.2) 0 12px, transparent 12px), radial-gradient(circle at 28% 30%, rgba(255,255,255,.3) 0 6px, transparent 7px) 0 0 / 22px 22px, radial-gradient(circle at 80% 72%, rgba(255,255,255,.22), transparent 30%), linear-gradient(150deg, #fb7185, #e11d48 46%, #881337)' },
+  { id:'ink', color:'#607d8b', bg:'linear-gradient(90deg, rgba(0,0,0,.28) 0 12px, transparent 12px), linear-gradient(rgba(255,255,255,.1) 1px, transparent 1px) 0 0 / 100% 16px, linear-gradient(90deg, rgba(255,255,255,.1) 1px, transparent 1px) 0 0 / 16px 100%, linear-gradient(160deg, #94a3b8, #475569 50%, #1e293b)' },
+  { id:'cocoa', color:'#795548', bg:'linear-gradient(90deg, rgba(0,0,0,.25) 0 12px, transparent 12px), repeating-linear-gradient(90deg, rgba(255,255,255,.1) 0 1px, transparent 1px 7px), linear-gradient(155deg, #d6a184, #8d6e63 40%, #4e342e)' }
+];
+const NB_COLORS = NB_DESIGNS.map(function (d) { return d.color; });
 
   let notebooks     = (typeof prismLoadScopedList === 'function') ? prismLoadScopedList('prism_notebooks') : [];
   let activeNbId    = null, activeNoteId = null, editingNbId = null;
-  let selNbColor    = NB_COLORS[2];
+  let selNbColor    = NB_DESIGNS[2].color;
+  let selNbDesignId = NB_DESIGNS[2].id;
   let autosaveTimer = null;
 
   const colorPicker = document.getElementById('nb-color-picker');
   if (colorPicker) {
-    NB_COLORS.forEach(c => {
-      const chip = document.createElement('div'); chip.className='nb-color-chip'; chip.style.background=c; chip.dataset.color=c; chip.onclick=()=>selNbClr(c); colorPicker.appendChild(chip);
+    NB_DESIGNS.forEach(function (d) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'nb-color-chip';
+      chip.style.background = d.bg;
+      chip.dataset.design = d.id;
+      chip.setAttribute('aria-label', d.id);
+      chip.onclick = function () { selNbDesign(d.id); };
+      colorPicker.appendChild(chip);
     });
   }
 
   function nbInitial(name) { return String(name || 'N').charAt(0).toUpperCase(); }
-  function selNbClr(c) { selNbColor=c; document.querySelectorAll('.nb-color-chip').forEach(ch=>ch.classList.toggle('selected',ch.dataset.color===c)); }
-  selNbClr(NB_COLORS[2]);
+  function coverById(id) { return NB_DESIGNS.find(function (d) { return d.id === id; }) || null; }
+  function hexParts(hex) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+    if (!/^[0-9a-f]{6}$/i.test(h)) return [109, 40, 217];
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  function hexShift(hex, amt) {
+    return '#' + hexParts(hex).map(function (n) {
+      var v = Math.max(0, Math.min(255, n + amt));
+      return v.toString(16).padStart(2, '0');
+    }).join('');
+  }
+  function coverSeed(text) {
+    var n = 0;
+    String(text || '').split('').forEach(function (ch) { n = ((n * 31) + ch.charCodeAt(0)) >>> 0; });
+    return n;
+  }
+  function designedCover(hex, seed) {
+    var base = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(hex || '')) ? hex : '#6d28d9';
+    var wash = 'linear-gradient(150deg, ' + hexShift(base, 36) + ', ' + base + ' 46%, ' + hexShift(base, -72) + ')';
+    var patterns = [
+      'repeating-linear-gradient(135deg, rgba(255,255,255,.18) 0 2px, transparent 2px 12px)',
+      'radial-gradient(circle, rgba(255,255,255,.28) 1.1px, transparent 1.3px) 0 0 / 14px 14px',
+      'repeating-linear-gradient(180deg, rgba(255,255,255,.16) 0 9px, transparent 9px 20px)',
+      'repeating-linear-gradient(45deg, rgba(255,255,255,.14) 0 1px, transparent 1px 11px), repeating-linear-gradient(-45deg, rgba(255,255,255,.14) 0 1px, transparent 1px 11px)'
+    ];
+    var pattern = patterns[coverSeed(seed) % patterns.length];
+    return { id: '', color: base, bg: 'linear-gradient(90deg, rgba(0,0,0,.22) 0 12px, transparent 12px), ' + pattern + ', ' + wash };
+  }
+  function notebookCover(nb) {
+    var picked = coverById(nb && nb.design);
+    if (picked) return picked;
+    var color = String(nb && nb.color || '').toLowerCase();
+    var match = NB_DESIGNS.find(function (d) { return d.color === color; });
+    if (match) return match;
+    return designedCover(color, (nb && nb.id) || color || 'notebook');
+  }
+  function applyNotebookCover(el, nb) {
+    if (!el) return;
+    var cover = notebookCover(nb);
+    el.style.background = cover.bg;
+    el.style.backgroundColor = cover.color;
+  }
+  function selNbDesign(id) {
+    var design = coverById(id) || NB_DESIGNS[2];
+    selNbDesignId = design.id;
+    selNbColor = design.color;
+    document.querySelectorAll('.nb-color-chip').forEach(function (ch) {
+      ch.classList.toggle('selected', ch.dataset.design === design.id);
+    });
+  }
+  selNbDesign(NB_DESIGNS[2].id);
 
   var notebookSaveTimer = null;
 
@@ -58,13 +129,11 @@ const NB_COLORS = ['#e74c3c','#6d28d9','#f1c40f','#2ecc71','#1abc9c','#3498db','
         have.name = nb.name;
         have.color = nb.color;
         have.icon = nb.icon;
+        if (nb.design) have.design = nb.design;
       }
+      if (nb.design && !have.design) have.design = nb.design;
     });
     return Object.keys(byId).map(function (id) { return byId[id]; });
-  }
-
-  function darken(hex) {
-    try { let r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16); r=Math.max(0,r-40);g=Math.max(0,g-40);b=Math.max(0,b-40); return `#${r.toString(16).padStart(2,'0')}${g.toString(16).padStart(2,'0')}${b.toString(16).padStart(2,'0')}`; } catch(e){return hex;}
   }
 
   function renderNotebooks() {
@@ -76,7 +145,7 @@ const NB_COLORS = ['#e74c3c','#6d28d9','#f1c40f','#2ecc71','#1abc9c','#3498db','
       const cnt = (nb.notes||[]).length;
       const card = document.createElement('div');
       card.className='notebook-card'+(nb.id===activeNbId?' active-nb':'');
-      card.style.background=`linear-gradient(135deg,${nb.color},${darken(nb.color)})`;
+      applyNotebookCover(card, nb);
       card.innerHTML = '<div><div class="nb-icon">' + nbInitial(nb.name) + '</div>'
         + '<div class="nb-title">' + String(nb.name || '').replace(/</g,'&lt;') + '</div>'
         + '<div class="nb-count">' + cnt + ' note' + (cnt !== 1 ? 's' : '') + '</div></div>'
@@ -94,14 +163,14 @@ const NB_COLORS = ['#e74c3c','#6d28d9','#f1c40f','#2ecc71','#1abc9c','#3498db','
   function toggleNbMenu(e,id) { e.stopPropagation(); document.querySelectorAll('.nb-context-menu').forEach(m=>{if(m.id!=='nbmenu-'+id)m.classList.remove('open');}); document.getElementById('nbmenu-'+id).classList.toggle('open'); }
   document.addEventListener('click',()=>document.querySelectorAll('.nb-context-menu').forEach(m=>m.classList.remove('open')));
 
-  function openNewNotebookModal() { editingNbId=null; document.getElementById('nb-modal-title').textContent='New Notebook'; document.getElementById('nb-name-input').value=''; selNbClr(NB_COLORS[Math.floor(Math.random()*NB_COLORS.length)]); document.getElementById('nb-overlay').classList.add('active'); setTimeout(()=>document.getElementById('nb-name-input').focus(),200); }
-  function openRenameNb(id) { const nb=notebooks.find(n=>n.id===id); if(!nb)return; editingNbId=id; document.getElementById('nb-modal-title').textContent='Rename Notebook'; document.getElementById('nb-name-input').value=nb.name; selNbClr(nb.color||NB_COLORS[2]); document.getElementById('nb-overlay').classList.add('active'); }
+  function openNewNotebookModal() { editingNbId=null; document.getElementById('nb-modal-title').textContent='New Notebook'; document.getElementById('nb-name-input').value=''; selNbDesign(NB_DESIGNS[Math.floor(Math.random()*NB_DESIGNS.length)].id); document.getElementById('nb-overlay').classList.add('active'); setTimeout(()=>document.getElementById('nb-name-input').focus(),200); }
+  function openRenameNb(id) { const nb=notebooks.find(n=>n.id===id); if(!nb)return; editingNbId=id; document.getElementById('nb-modal-title').textContent='Rename Notebook'; document.getElementById('nb-name-input').value=nb.name; selNbDesign(nb.design || notebookCover(nb).id || NB_DESIGNS[2].id); document.getElementById('nb-overlay').classList.add('active'); }
   function closeNbModal() { document.getElementById('nb-overlay').classList.remove('active'); }
 
   function saveNotebook() {
     const name=document.getElementById('nb-name-input').value.trim(); if(!name){alert('Please enter a name.');return;}
-    if(editingNbId){const nb=notebooks.find(n=>n.id===editingNbId);nb.name=name;nb.color=selNbColor;nb.icon=nbInitial(name);}
-    else{notebooks.push({id:Date.now().toString(),name,color:selNbColor,icon:nbInitial(name),notes:[]});}
+    if(editingNbId){const nb=notebooks.find(n=>n.id===editingNbId);nb.name=name;nb.color=selNbColor;nb.design=selNbDesignId;nb.icon=nbInitial(name);nb.updated=Date.now();}
+    else{notebooks.push({id:Date.now().toString(),name,color:selNbColor,design:selNbDesignId,icon:nbInitial(name),notes:[],updated:Date.now()});}
     saveData();closeNbModal();renderNotebooks();
   }
 
@@ -123,7 +192,7 @@ const NB_COLORS = ['#e74c3c','#6d28d9','#f1c40f','#2ecc71','#1abc9c','#3498db','
     }
   }
 
-  function openEditor(nbId){activeNbId=nbId;const nb=notebooks.find(n=>n.id===nbId);document.getElementById('notes-editor-wrap').classList.add('visible');const badge=document.getElementById('editor-nb-badge');badge.textContent=nb.name;badge.style.background=nb.color;renderNoteList();renderNotebooks();if(nb.notes&&nb.notes.length)loadNote(nb.notes[0].id);else clearEditor();}
+  function openEditor(nbId){activeNbId=nbId;const nb=notebooks.find(n=>n.id===nbId);document.getElementById('notes-editor-wrap').classList.add('visible');const badge=document.getElementById('editor-nb-badge');badge.textContent=nb.name;applyNotebookCover(badge, nb);badge.style.color='#fff';renderNoteList();renderNotebooks();if(nb.notes&&nb.notes.length)loadNote(nb.notes[0].id);else clearEditor();}
   function closeEditor(){activeNbId=null;activeNoteId=null;document.getElementById('notes-editor-wrap').classList.remove('visible');syncNotePane();renderNotebooks();}
   function editorBack(){
     if (window.matchMedia('(max-width: 760px)').matches && activeNoteId) {

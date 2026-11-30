@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM - Notes</title>
   <link rel="icon" type="image/png" href="icon-dog.png"/>
-  <link rel="stylesheet" href="portal.css?v=39"/>
+  <link rel="stylesheet" href="portal.css?v=41"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     :root { --n: #7c3aed; --n-dark: #6d28d9; --n-light: #ede9fe; }
@@ -34,7 +34,7 @@
     .notebooks-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:1.2rem; margin-bottom:2rem; }
 
     .notebook-card {
-      border-radius:15px; padding:1.4rem 1.3rem 1.1rem; cursor:pointer;
+      border-radius:15px; padding:1.4rem 1.3rem 1.1rem 1.75rem; cursor:pointer;
       transition:transform 0.22s,box-shadow 0.22s; position:relative;
       min-height:135px; display:flex; flex-direction:column; justify-content:space-between;
       box-shadow:0 4px 18px rgba(0,0,0,0.13); animation:fadeUp 0.4s ease both;
@@ -43,7 +43,7 @@
     .notebook-card.active-nb { box-shadow:0 0 0 3px #16132b,0 10px 30px rgba(0,0,0,0.2); }
 
     .nb-icon  { width:32px; height:32px; border-radius:8px; background:rgba(255,255,255,.22); color:#fff; font-size:.95rem; font-weight:800; display:flex; align-items:center; justify-content:center; margin-bottom:0.55rem; }
-    .nb-title { font-weight:800; font-size:1rem; color:white; font-family:'DM Sans',sans-serif; text-shadow:0 1px 3px rgba(0,0,0,0.2); word-break:break-word; }
+    .nb-title { font-weight:800; font-size:1rem; color:white; font-family:'DM Sans',sans-serif; text-shadow:0 1px 2px rgba(0,0,0,.4); word-break:break-word; }
     .nb-count { font-size:0.78rem; color:rgba(255,255,255,0.8); font-family:'DM Sans',sans-serif; margin-top:0.3rem; }
 
     .nb-menu-btn { position:absolute; top:0.7rem; right:0.8rem; background:rgba(255,255,255,0.25); border:none; color:white; width:28px; height:28px; border-radius:50%; cursor:pointer; font-size:0.9rem; display:flex; align-items:center; justify-content:center; transition:background 0.2s; }
@@ -95,12 +95,12 @@
     /* Notebook modal */
     .nb-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); backdrop-filter:blur(4px); z-index:600; align-items:center; justify-content:center; }
     .nb-overlay.active { display:flex; }
-    .nb-modal { background:#fff; border-radius:20px; padding:2.2rem; width:370px; max-width:92vw; box-shadow:0 20px 60px rgba(0,0,0,0.2); animation:popIn 0.28s cubic-bezier(0.34,1.56,0.64,1); }
+    .nb-modal { background:#fff; border-radius:20px; padding:2.2rem; width:420px; max-width:92vw; box-shadow:0 20px 60px rgba(0,0,0,0.2); animation:popIn 0.28s cubic-bezier(0.34,1.56,0.64,1); }
     .nb-modal h3 { font-family:'DM Sans',sans-serif; font-size:1.25rem; font-weight:800; color:#16132b; margin-bottom:1.2rem; }
     .nb-modal input[type="text"] { width:100%; border:1.5px solid #e4dffa; border-radius:10px; padding:0.68rem 1rem; font-size:0.95rem; font-family:'DM Sans',sans-serif; outline:none; color:#16132b; margin-bottom:1.1rem; transition:border-color 0.2s; }
     .nb-modal input:focus { border-color:var(--n); }
     .nb-color-picker { display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:1.2rem; }
-    .nb-color-chip { width:30px; height:30px; border-radius:50%; cursor:pointer; border:3px solid transparent; transition:transform 0.2s; }
+    .nb-color-chip { width:58px; height:40px; border-radius:10px; cursor:pointer; border:3px solid transparent; padding:0; box-shadow:inset 0 0 0 1px rgba(255,255,255,.28); transition:transform 0.2s; }
     .nb-color-chip:hover,.nb-color-chip.selected { transform:scale(1.2); border-color:#16132b; }
     .nb-icon-row { display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:1rem; }
     .nb-icon-chip { font-size:1.35rem; cursor:pointer; padding:4px 7px; border-radius:9px; border:2px solid transparent; transition:all 0.15s; }
@@ -142,7 +142,7 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=59"></script>
+<script src="api.js?v=62"></script>
 <script src="script.js?v=24"></script>
 <script src="portal-sidebar.js?v=34"></script>
 <div class="topbar">
@@ -228,7 +228,7 @@
   <div class="nb-modal">
     <h3 id="nb-modal-title">New Notebook</h3>
     <input type="text" id="nb-name-input" placeholder="Notebook name" maxlength="40"/>
-    <div class="section-label-small">Color</div>
+    <div class="section-label-small">Cover</div>
     <div class="nb-color-picker" id="nb-color-picker"></div>
     <div class="nb-modal-actions">
       <button class="nb-mod-btn cancel" onclick="closeNbModal()">Cancel</button>
@@ -243,6 +243,6 @@
 
 
 
-<script src="pages/notes.js?v=17"></script>
+<script src="pages/notes.js?v=18"></script>
 </body>
 </html>

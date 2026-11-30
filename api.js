@@ -424,15 +424,17 @@ function prismTeacherGateControls(kind, item, people) {
     return '<option value="' + prismEscAttr(person.id || '') + '">' + prismEscHtml(label) + '</option>';
   }).join('');
   var state = gate.closed ? 'Closed' : 'Open';
+  var status = state + (bits.length ? ' · ' + bits.join(' · ') : '');
   var main = gate.closed
-    ? '<button type="button" title="Open for everyone" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"open")\'>Open for everyone</button>'
-      + '<select id="gate-sec-' + safe + '" aria-label="Section" title="Choose a section">' + secOpts + '</select>'
-      + '<button type="button" title="Open for the section you chose" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"section", document.getElementById("gate-sec-' + safe + '").value)\'>Open for section</button>'
-      + '<select id="gate-stu-' + safe + '" aria-label="Student" title="Choose a student">' + stuOpts + '</select>'
-      + '<button type="button" title="Open for the student you chose" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"student", document.getElementById("gate-stu-' + safe + '").value)\'>Open for student</button>'
-    : '<button type="button" title="Close this for students" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"close")\'>Close</button>';
-  return '<div class="work-gate"><span class="work-gate-state">' + prismEscHtml(state + (bits.length ? ' · ' + bits.join(' · ') : '')) + '</span>'
-    + main + '</div>';
+    ? '<div class="work-gate-actions">'
+      + '<button type="button" title="Open for everyone" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"open")\'>Open for everyone</button>'
+      + '<div class="work-gate-line"><select id="gate-sec-' + safe + '" aria-label="Section" title="Choose a section">' + secOpts + '</select>'
+      + '<button type="button" title="Open for the section you chose" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"section", document.getElementById("gate-sec-' + safe + '").value)\'>Open for section</button></div>'
+      + '<div class="work-gate-line"><select id="gate-stu-' + safe + '" aria-label="Student" title="Choose a student">' + stuOpts + '</select>'
+      + '<button type="button" title="Open for the student you chose" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"student", document.getElementById("gate-stu-' + safe + '").value)\'>Open for student</button></div>'
+      + '</div>'
+    : '<div class="work-gate-actions"><button type="button" title="Close this for students" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"close")\'>Close</button></div>';
+  return '<div class="work-gate"><p class="work-gate-state">' + prismEscHtml(status) + '</p>' + main + '</div>';
 }
 
 async function prismSetWorkGate(kind, id, mode, value) {
@@ -830,6 +832,54 @@ async function prismZipEntries(buffer, want) {
   return files;
 }
 
+var prismScriptLoads = {};
+function prismVendorSrc(file) {
+  var prefix = '';
+  try {
+    var path = window.location.pathname || '';
+    prefix = /\.html$/i.test(path) ? path.replace(/[^/]+$/, '') : path.replace(/[^/]*$/, '');
+  } catch (e) { prefix = ''; }
+  return prefix + 'vendor/' + file;
+}
+function prismLoadScript(src) {
+  if (prismScriptLoads[src]) return prismScriptLoads[src];
+  prismScriptLoads[src] = new Promise(function (resolve, reject) {
+    var s = document.createElement('script');
+    s.src = src;
+    s.onload = function () { resolve(); };
+    s.onerror = function () {
+      delete prismScriptLoads[src];
+      reject(new Error('viewer'));
+    };
+    document.head.appendChild(s);
+  });
+  return prismScriptLoads[src];
+}
+function prismPreviewIsDark() {
+  return document.documentElement.getAttribute('data-theme') === 'dark';
+}
+async function prismRenderDocxFile(url, host) {
+  await prismLoadScript(prismVendorSrc('jszip.min.js'));
+  await prismLoadScript(prismVendorSrc('docx-preview.min.js'));
+  if (!window.JSZip || !window.docx || typeof window.docx.renderAsync !== 'function') throw new Error('viewer');
+  var response = await fetch(url, { credentials: 'same-origin' });
+  if (!response.ok) throw new Error('missing');
+  var blob = await response.blob();
+  host.textContent = '';
+  host.className = 'prism-doc-file';
+  await window.docx.renderAsync(blob, host, null, {
+    className: 'docx',
+    inWrapper: true,
+    breakPages: true,
+    ignoreWidth: false,
+    ignoreHeight: false,
+    useBase64URL: true,
+    renderHeaders: true,
+    renderFooters: true,
+    renderFootnotes: true,
+    renderEndnotes: true
+  });
+}
 async function prismOfficePreviewHtml(url, fileName) {
   const response = await fetch(url, { credentials: 'same-origin' });
   if (!response.ok) throw new Error('missing');
@@ -849,20 +899,26 @@ async function prismOfficePreviewHtml(url, fileName) {
 function prismShowFilePreview(url, mime, fileName) {
   prismCloseFilePreview();
   const name = fileName || 'File';
+  const dark = prismPreviewIsDark();
+  const ink = dark ? '#f3f4f6' : '#111827';
+  const paper = dark ? '#161222' : '#fff';
+  const line = dark ? '#3f2a55' : '#e5e7eb';
   const type = mime && mime !== 'application/octet-stream' ? mime : (typeof prismGuessMimeFromName === 'function' ? prismGuessMimeFromName(name) : '');
   const preview = typeof prismCanPreviewInBrowser === 'function' && prismCanPreviewInBrowser(type, name);
   const kind = typeof prismMaterialKind === 'function' ? prismMaterialKind(type, name, 'file') : 'file';
   const overlay = document.createElement('div');
   overlay.id = 'prism-file-preview';
-  overlay.style.cssText = 'position:fixed;inset:0;z-index:12000;background:rgba(15,23,42,.62);display:flex;align-items:center;justify-content:center;padding:1.2rem;';
+  if (dark) overlay.classList.add('is-dark');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:12000;background:' + (dark ? 'rgba(6,8,16,.78)' : 'rgba(15,23,42,.62)') + ';display:flex;align-items:center;justify-content:center;padding:1.2rem;';
   const box = document.createElement('div');
   box.className = 'prism-preview-box';
-  box.style.cssText = 'background:#fff;color:#111827;-webkit-text-fill-color:#111827;border-radius:16px;width:min(920px,100%);max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.28);';
+  box.style.cssText = 'background:' + paper + ';border-radius:16px;width:min(920px,100%);max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.28);';
   const bar = document.createElement('div');
-  bar.style.cssText = 'display:flex;align-items:center;gap:.6rem;padding:.85rem 1rem;border-bottom:1px solid #e5e7eb;background:#fff;color:#111827;-webkit-text-fill-color:#111827;';
+  bar.className = 'prism-preview-bar';
+  bar.style.cssText = 'display:flex;align-items:center;gap:.6rem;padding:.85rem 1rem;border-bottom:1px solid ' + line + ';background:' + paper + ';color:' + ink + ';-webkit-text-fill-color:' + ink + ';';
   const title = document.createElement('div');
   title.textContent = name;
-  title.style.cssText = 'flex:1;min-width:0;font-weight:800;font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#111827;-webkit-text-fill-color:#111827;';
+  title.style.cssText = 'flex:1;min-width:0;font-weight:800;font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;-webkit-text-fill-color:inherit;';
   const dl = document.createElement('button');
   dl.type = 'button';
   dl.className = 'prism-preview-dl';
@@ -873,14 +929,14 @@ function prismShowFilePreview(url, mime, fileName) {
   close.type = 'button';
   close.className = 'prism-preview-close';
   close.textContent = 'Close';
-  close.style.cssText = 'border:1px solid #d1d5db;background:#fff;color:#111827;-webkit-text-fill-color:#111827;border-radius:10px;padding:.45rem .85rem;font-weight:700;cursor:pointer;';
+  close.style.cssText = 'border:1px solid ' + (dark ? '#4c3a62' : '#d1d5db') + ';background:' + (dark ? '#2a2438' : '#fff') + ';color:' + ink + ';-webkit-text-fill-color:' + ink + ';border-radius:10px;padding:.45rem .85rem;font-weight:700;cursor:pointer;';
   close.addEventListener('click', prismCloseFilePreview);
   bar.appendChild(title);
   bar.appendChild(dl);
   bar.appendChild(close);
   const body = document.createElement('div');
   body.className = 'prism-preview-body';
-  body.style.cssText = 'padding:1rem;overflow:auto;background:#f8fafc;color:#111827;-webkit-text-fill-color:#111827;min-height:180px;';
+  body.style.cssText = 'padding:1rem;overflow:auto;background:' + (dark ? '#0e0c14' : '#f8fafc') + ';min-height:180px;';
   if (preview && (kind === 'image' || /^image\//i.test(type))) {
     const img = document.createElement('img');
     img.src = url;
@@ -899,6 +955,19 @@ function prismShowFilePreview(url, mime, fileName) {
     frame.title = name;
     frame.style.cssText = 'width:100%;height:70vh;border:0;background:#fff;border-radius:8px;';
     body.appendChild(frame);
+  } else if (prismFileExt(name) === 'docx') {
+    const host = document.createElement('div');
+    host.className = 'prism-doc-file';
+    host.textContent = 'Opening the document…';
+    host.style.cssText = 'text-align:center;padding:1.5rem 1rem;color:' + ink + ';-webkit-text-fill-color:' + ink + ';';
+    body.appendChild(host);
+    prismRenderDocxFile(url, host).then(function () {
+      if (!document.body.contains(host)) return;
+      host.style.cssText = '';
+    }).catch(function () {
+      if (!document.body.contains(host)) return;
+      host.textContent = 'This document could not be opened here. Use Download to open the original file.';
+    });
   } else if (prismOfficeExt(name)) {
     const note = document.createElement('div');
     note.className = 'prism-doc-view';
@@ -918,7 +987,7 @@ function prismShowFilePreview(url, mime, fileName) {
   } else {
     const note = document.createElement('p');
     note.textContent = 'This file opens from the Download button. Excel and zip files stay as downloads after you look at this window.';
-    note.style.cssText = 'margin:1.5rem auto;max-width:36rem;text-align:center;color:#111827;-webkit-text-fill-color:#111827;line-height:1.5;';
+    note.style.cssText = 'margin:1.5rem auto;max-width:36rem;text-align:center;color:' + ink + ';-webkit-text-fill-color:' + ink + ';line-height:1.5;';
     body.appendChild(note);
   }
   box.appendChild(bar);
@@ -1442,6 +1511,9 @@ const PrismSubmissions = {
       return await apiForm('content', 'submit', fd);
     }
     return await apiCall('content', 'submit', 'POST', submission);
+  },
+  async unsubmit(body) {
+    return await apiCall('content', 'unsubmit', 'POST', body);
   },
 };
 

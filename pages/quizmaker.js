@@ -194,6 +194,20 @@ function qmApplySubjectColor(raw) {
   root.style.setProperty('--t-mid', qmMixHex(color, '#ffffff', 0.42));
   root.style.setProperty('--t-deep', qmMixHex(color, '#000000', 0.62));
 }
+window.addEventListener('message', function (e) {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'prism-class-color') return;
+  var nextId = String(e.data.classId || '');
+  if (nextId && nextId !== String(activeClassId || '')) {
+    var sel = document.getElementById('class-select');
+    var has = sel && Array.prototype.some.call(sel.options || [], function (opt) { return opt.value === nextId; });
+    if (has) {
+      sel.value = nextId;
+      onClassChange(nextId);
+      return;
+    }
+  }
+  qmApplySubjectColor(e.data.color);
+});
 function updateQuizScopeBanner() {
   var cls = activeClassId && CLASSES.length ? CLASSES.find(function (c) { return c.id === activeClassId; }) : null;
   qmApplySubjectColor(cls && cls.color);

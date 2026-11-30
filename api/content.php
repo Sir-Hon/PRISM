@@ -967,6 +967,35 @@ if ($action === 'get_my_submissions') {
     ok(['submissions' => $stmt->fetchAll()]);
 }
 
+if ($method === 'POST' && $action === 'unsubmit') {
+    if ($user['role'] !== 'student') fail('Forbidden', 403);
+    $b = getBody();
+    $asgn_id = trim((string) ($b['assignment_id'] ?? ''));
+    $class_id = trim((string) ($b['class_id'] ?? ''));
+    if ($asgn_id === '' || $class_id === '') fail('Choose an assignment', 400);
+    prism_assert_student_enrolled($db, $user['id'], $class_id);
+    prism_ensure_work_gate($db, 'assignments');
+    $dueCols = ['class_id', 'due_date'];
+    if (prism_table_has_column($db, 'assignments', 'due_time')) $dueCols[] = 'due_time';
+    if (prism_table_has_column($db, 'assignments', 'closed')) {
+        $dueCols[] = 'closed';
+        $dueCols[] = 'reopen_json';
+    }
+    $asgnClassChk = $db->prepare('SELECT ' . implode(', ', $dueCols) . ' FROM assignments WHERE id = ?');
+    $asgnClassChk->execute([$asgn_id]);
+    $asgnClassRow = $asgnClassChk->fetch();
+    if (!$asgnClassRow || $asgnClassRow['class_id'] !== $class_id) {
+        fail('Assignment does not belong to this class', 400);
+    }
+    if (prism_work_locked_for_student($db, $asgnClassRow, $user)) {
+        fail('The deadline has passed, so this work can no longer be unsubmitted.', 403);
+    }
+    $del = $db->prepare('DELETE FROM submissions WHERE assignment_id = ? AND student_id = ? AND class_id = ?');
+    $del->execute([$asgn_id, $user['id'], $class_id]);
+    if ($del->rowCount() < 1) fail('Nothing to unsubmit', 404);
+    ok(['ok' => true]);
+}
+
 if ($action === 'submit') {
     if ($user['role'] !== 'student') fail('Forbidden', 403);
     try {

@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM — Student Dashboard</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=39"/>
+  <link rel="stylesheet" href="portal.css?v=41"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
@@ -232,17 +232,34 @@
     .student-mat-body { padding:.85rem 1.1rem 1rem; border-top:1px solid #efe9fb; }
     .asgn-turnin { margin-top:.85rem; padding:.85rem; border:1px solid #e4dffa; border-radius:12px; background:#faf8ff; }
     .asgn-turnin-title { font-size:.72rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#6d28d9; margin-bottom:.45rem; }
-    .asgn-turnin textarea { width:100%; min-height:88px; border:1.5px solid #e4dffa; border-radius:10px; padding:.65rem .8rem; font-size:.88rem; font-family:inherit; resize:vertical; box-sizing:border-box; background:#fff; color:#16132b; }
-    .asgn-row { display:flex; align-items:center; gap:.45rem; margin-top:.55rem; }
+    .asgn-turnin textarea { width:100%; min-height:12rem; border:1.5px solid #e4dffa; border-radius:10px; padding:.75rem .85rem; font-size:.95rem; line-height:1.55; font-family:inherit; resize:none; overflow:hidden; box-sizing:border-box; background:#fff; color:#16132b; }
+    .asgn-row { display:flex; align-items:center; gap:.45rem; margin-top:.55rem; flex-wrap:wrap; }
+    .asgn-link-label { flex:1 1 180px; }
     .asgn-tool, .asgn-send { display:inline-flex; align-items:center; justify-content:center; gap:.35rem; border:none; border-radius:10px; font-weight:800; cursor:pointer; font-family:inherit; }
     .asgn-tool { width:42px; height:42px; flex-shrink:0; padding:0; background:#ede9fe; color:#5b21b6; }
     .asgn-tool svg, .asgn-link-label svg { width:18px; height:18px; flex-shrink:0; }
-    .asgn-link-label { display:flex; align-items:center; gap:.45rem; flex:1; min-width:0; margin:0; color:#6d28d9; }
+    .asgn-link-label { display:flex; align-items:center; gap:.45rem; min-width:0; margin:0; color:#6d28d9; }
     .asgn-link-label input { flex:1; min-width:0; width:100%; height:42px; border:1.5px solid #e4dffa; border-radius:10px; padding:0 .75rem; font-size:.85rem; font-family:inherit; box-sizing:border-box; background:#fff; color:#16132b; }
     .asgn-turnin .pf-chips { margin-top:.5rem; }
-    .asgn-send { margin-top:.7rem; padding:.55rem 1.1rem; background:#7c3aed; color:#fff; }
+    .asgn-send { height:42px; margin:0; padding:0 1.05rem; background:#7c3aed; color:#fff; flex-shrink:0; }
+    .asgn-send.is-done { background:#059669; color:#fff; cursor:default; opacity:1; }
+    .asgn-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-top:.75rem; }
+    .asgn-unsubmit { height:42px; padding:0 1rem; border-radius:10px; border:1px solid #d6d3d1; background:#fff; color:#44403c; font-weight:700; cursor:pointer; font-family:inherit; }
+    .asgn-unsubmit:hover { background:#fafaf9; }
+    .asgn-turnin.is-done { background:#f0fdf4; border-color:#a7f3d0; }
+    .asgn-turnin.is-done .asgn-turnin-title { color:#047857; }
+    .asgn-done-note { font-size:.95rem; line-height:1.55; white-space:pre-wrap; color:#1f1630; }
+    .asgn-file-row { display:flex; align-items:center; width:100%; margin-top:.45rem; padding:.6rem .75rem; border-radius:10px; border:1px solid #e4dffa; background:transparent; color:#1f1630; font-weight:700; font-size:.88rem; text-align:left; text-decoration:none; cursor:pointer; font-family:inherit; box-sizing:border-box; }
+    .asgn-lock { font-size:.85rem; color:#991b1b; margin:.75rem 0 0; }
     html[data-theme="dark"] .asgn-turnin { background:#1a1228; border-color:#3f2a55; }
+    html[data-theme="dark"] .asgn-turnin.is-done { background:#10241c; border-color:#14532d; }
     html[data-theme="dark"] .asgn-turnin-title { color:#ddd6fe; }
+    html[data-theme="dark"] .asgn-turnin.is-done .asgn-turnin-title { color:#6ee7b7; }
+    html[data-theme="dark"] .asgn-done-note,
+    html[data-theme="dark"] .asgn-file-row { color:#f3f4f6; -webkit-text-fill-color:#f3f4f6; }
+    html[data-theme="dark"] .asgn-file-row { background:#241b33; border-color:#4c3a62; }
+    html[data-theme="dark"] .asgn-unsubmit { background:#241b33; border-color:#4c3a62; color:#e5e7eb; -webkit-text-fill-color:#e5e7eb; }
+    html[data-theme="dark"] .asgn-send.is-done { background:#047857; color:#ecfdf5; -webkit-text-fill-color:#ecfdf5; }
     html[data-theme="dark"] .asgn-turnin textarea,
     html[data-theme="dark"] .asgn-link-label input { background:#241b33 !important; color:#f3f4f6 !important; -webkit-text-fill-color:#f3f4f6; border-color:#4c3a62 !important; }
     html[data-theme="dark"] .asgn-tool { background:#3b0764; color:#f3e8ff; }
@@ -336,7 +353,7 @@
       </style>
 </head>
 <body>
-<script src="api.js?v=59"></script>
+<script src="api.js?v=62"></script>
 <script src="script.js?v=24"></script>
 <script src="portal-sidebar.js?v=34"></script>
 <div class="topbar">
@@ -392,6 +409,6 @@
 
 
 
-<script src="pages/index.js?v=54"></script>
+<script src="pages/index.js?v=56"></script>
 </body>
 </html>

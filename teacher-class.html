@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM - Subject workspace</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=39"/>
+  <link rel="stylesheet" href="portal.css?v=41"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     :root { --t:#10b981; --t-dark:#059669; --t-light:#d1fae5; --t-mid:#6ee7b7; }
@@ -555,7 +555,22 @@
     html[data-theme="dark"] #asgn-drop-label { color:#d1d5db !important; }
     html[data-theme="dark"] #teacher-mat-filter-wrap { background:#1a1d2e !important; border-color:#2e3350 !important; }
     html[data-theme="dark"] #teacher-mat-filter-wrap span { color:#d1d5db !important; }
-    .qg-filters { display:flex; flex-wrap:wrap; gap:.8rem 1rem; margin-bottom:1rem; }
+    .qg-filters { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.8rem 1rem; margin-bottom:1rem; }
+    .qg-search { min-width:min(100%, 240px); }
+    .qg-search input { width:100%; }
+    .qg-review-bar { display:flex; justify-content:flex-end; align-items:center; gap:.6rem; margin:.15rem 0 .85rem; }
+    .qg-review-score { display:flex; align-items:center; gap:.5rem; }
+    .qg-review-score label { display:flex; align-items:center; gap:.4rem; margin:0; font-size:.75rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#6b7280; }
+    .qg-review-score input { width:4.5rem; text-transform:none; letter-spacing:0; font-size:1rem; font-weight:700; border:1.5px solid #d1d5db; border-radius:10px; padding:.4rem .5rem; font-family:'DM Sans',sans-serif; background:#fff; color:#16132b; }
+    .qg-review-score span { font-size:.95rem; letter-spacing:0; text-transform:none; }
+    .qg-work-note { margin:0 0 .85rem; white-space:pre-wrap; line-height:1.55; }
+    .qg-work-link { margin:0 0 .85rem; word-break:break-word; }
+    .qg-work-file { margin:0 0 .85rem; }
+    .qg-work-file-bar { display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.45rem; font-size:.88rem; font-weight:700; }
+    .qg-file-frame { width:100%; height:min(68vh, 720px); border:1px solid #e5e7eb; border-radius:12px; background:#fff; display:block; }
+    .qg-file-img { max-width:100%; border-radius:12px; display:block; }
+    .qg-item-top { display:flex; align-items:center; justify-content:space-between; gap:.6rem; }
+    .qg-item-top label { margin-top:0; }
     .qg-filters label { display:flex; flex-direction:column; gap:.3rem; font-size:.72rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#6b7280; min-width:min(100%, 220px); }
     .qg-filters select, .qg-filters input { text-transform:none; letter-spacing:0; font-weight:600; font-size:.9rem; border:1.5px solid #d1fae5; border-radius:10px; padding:.55rem .7rem; font-family:'DM Sans',sans-serif; }
     .qg-student { width:100%; display:flex; justify-content:space-between; align-items:center; gap:1rem; text-align:left; background:#f8fafc; border:1px solid #e5e7eb; border-radius:12px; padding:.75rem .9rem; margin-bottom:.5rem; cursor:pointer; font-family:'DM Sans',sans-serif; color:#16132b; }
@@ -592,7 +607,12 @@
     html[data-theme="dark"] .qg-item { background:#1e2438; border-color:#3d4468; color:#f8fafc; }
     html[data-theme="dark"] .qg-item h4, html[data-theme="dark"] .qg-item p, html[data-theme="dark"] .qg-detail-head h3 { color:#f8fafc; }
     html[data-theme="dark"] .qg-wait { background:#3b2a08; }
-    html[data-theme="dark"] .qg-item input { background:#2a3148; color:#f8fafc; border-color:#3d4468; }
+    html[data-theme="dark"] .qg-item input,
+    html[data-theme="dark"] .qg-review-score input { background:#2a3148; color:#f8fafc; border-color:#3d4468; }
+    html[data-theme="dark"] .qg-review-score label,
+    html[data-theme="dark"] .qg-work-file-bar,
+    html[data-theme="dark"] .qg-work-note { color:#f3f4f6; }
+    html[data-theme="dark"] .qg-file-frame { border-color:#3d4468; background:#0e0c14; }
     .qg-match { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:1.6rem; margin:.35rem 0 .15rem; }
     .qg-match h4 { margin:0 0 .35rem; font-size:.68rem; letter-spacing:.08em; text-transform:uppercase; color:#7c3aed; }
     .qg-match .match-col { display:flex; flex-direction:column; gap:.45rem; min-width:0; position:relative; z-index:1; }
@@ -609,9 +629,9 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=59"></script>
+<script src="api.js?v=62"></script>
 <script src="script.js?v=24"></script>
-<script src="portal-sidebar.js?v=34"></script>
+<script src="portal-sidebar.js?v=35"></script>
 <div class="topbar tc-topbar">
   <a class="topbar-logo" href="teacher.html"><div class="topbar-logo-gem"><img src="Prismcrys.png" style="width:100%;height:100%;object-fit:contain;display:block;" alt="PRISM"/></div>PRISM</a>
   <div class="tc-bar-class">
@@ -853,8 +873,8 @@
             <label style="display:none;"><span id="grade-item-label">Quiz</span>
               <select id="grade-quiz-select" onchange="QG_loadScores()"></select>
             </label>
-            <label>Student
-              <input id="grade-student-filter" type="search" placeholder="Filter by name" oninput="QG_renderList()">
+            <label class="qg-search">
+              <input id="grade-student-filter" type="search" placeholder="Filter students" aria-label="Filter students" oninput="QG_renderList()">
             </label>
           </div>
           <div id="grade-list"></div>
@@ -894,8 +914,8 @@
   </main>
 </div>
 
-<script src="pages/teacher-class.js?v=58"></script>
-<script src="pages/quizgrades.js?v=14"></script>
+<script src="pages/teacher-class.js?v=61"></script>
+<script src="pages/quizgrades.js?v=16"></script>
 <script src="pages/sheets.js?v=15"></script>
 </body>
 </html>
