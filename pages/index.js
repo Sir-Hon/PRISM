@@ -120,6 +120,15 @@ function renderDashboardIncomingEvents() {
 
 window.addEventListener('DOMContentLoaded', async function() {
   compactStoredMaterials();
+  prismGuardOpenCards();
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible' || !activeDetailId) return;
+    var typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.asgn-turnin');
+    if (typing) return;
+    var current = document.querySelector('#class-view-overlay .class-view-tab.active');
+    var tab = current ? current.getAttribute('data-tab') : '';
+    if (tab === 'stream' || tab === 'work') refreshOpenClassScores(tab, activeDetailId, { quiet: true });
+  });
   if (typeof initSidebar === 'function') initSidebar('home');
   var hour = new Date().getHours();
   var g = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -640,6 +649,7 @@ function tryOpenClassFromUrl() {
 function refreshOpenClassPanel() {
   var panel = document.getElementById('class-panel-content');
   if (!panel || !activeDetailId) return;
+  snapshotOpenAcc(panel);
   var tab = document.querySelector('.class-view-tab.active');
   panel.innerHTML = buildPanel(tab ? tab.dataset.tab : 'stream', activeDetailId);
   prismFitTurnInNotes(panel);
@@ -686,10 +696,7 @@ function paintClassOverlay(classId, teacherId, subject, color) {
     btn.addEventListener('click', function() {
       overlay.querySelectorAll('.class-view-tab').forEach(function(t){ t.classList.remove('active'); });
       btn.classList.add('active');
-      var panel = document.getElementById('class-panel-content');
-      panel.innerHTML = buildPanel(btn.dataset.tab, classId);
-      bindPeoplePeeks(panel);
-      prismFitTurnInNotes(panel);
+      refreshOpenClassScores(btn.dataset.tab, classId);
     });
   });
   document.getElementById('class-panel-content').innerHTML = buildPanel('stream', classId);
@@ -896,25 +903,66 @@ function buildPeoplePanel(classId) {
   return '<div class="prism-wait prism-wait-only" role="status" aria-label="Please wait"></div>';
 }
 
+var classPanelToken = 0;
+function paintOpenClassPanel(tab, classId) {
+  var panel = document.getElementById('class-panel-content');
+  if (!panel || String(activeDetailId) !== String(classId)) return;
+  snapshotOpenAcc(panel);
+  panel.innerHTML = buildPanel(tab, classId);
+  bindPeoplePeeks(panel);
+  prismFitTurnInNotes(panel);
+}
+function refreshOpenClassScores(tab, classId, opts) {
+  if (!(opts && opts.quiet)) paintOpenClassPanel(tab, classId);
+  if (tab !== 'stream' && tab !== 'work') return Promise.resolve();
+  var token = ++classPanelToken;
+  var subKey = 'prism_asgn_mine_' + STUDENT_ID + '_' + classId;
+  var quizKey = 'prism_quiz_scores_' + STUDENT_ID;
+  var subBefore = '';
+  var quizBefore = '';
+  try { subBefore = localStorage.getItem(subKey) || ''; } catch (e) {}
+  try { quizBefore = localStorage.getItem(quizKey) || ''; } catch (e2) {}
+  var jobs = [];
+  if (typeof PrismSubmissions !== 'undefined' && PrismSubmissions.getMineForClass) {
+    jobs.push(PrismSubmissions.getMineForClass(classId).then(function (rows) {
+      localStorage.setItem(subKey, JSON.stringify(rows || []));
+    }));
+  }
+  if (typeof PrismQuizzes !== 'undefined' && PrismQuizzes.getMyScores) {
+    jobs.push(PrismQuizzes.getMyScores().then(function (apiScores) {
+      var scores = getScores();
+      Object.keys(apiScores || {}).forEach(function (id) { scores[id] = apiScores[id]; });
+      saveScores(scores);
+    }));
+  }
+  if (!jobs.length) return Promise.resolve();
+  return Promise.all(jobs).then(function () {
+    if (token !== classPanelToken || String(activeDetailId) !== String(classId)) return;
+    var subAfter = '';
+    var quizAfter = '';
+    try { subAfter = localStorage.getItem(subKey) || ''; } catch (e3) {}
+    try { quizAfter = localStorage.getItem(quizKey) || ''; } catch (e4) {}
+    if (subAfter === subBefore && quizAfter === quizBefore) return;
+    var current = document.querySelector('#class-view-overlay .class-view-tab.active');
+    if (current && current.getAttribute('data-tab') !== tab) return;
+    paintOpenClassPanel(tab, classId);
+  }, function () {});
+}
 function showStudentClassTab(tab) {
   var overlay = document.getElementById('class-view-overlay');
-  if (!overlay || !activeDetailId) return;
+  if (!overlay || !activeDetailId) return Promise.resolve();
   overlay.querySelectorAll('.class-view-tab').forEach(function (btn) {
     btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
   });
-  var panel = document.getElementById('class-panel-content');
-  if (panel) {
-    panel.innerHTML = buildPanel(tab, activeDetailId);
-    bindPeoplePeeks(panel);
-    prismFitTurnInNotes(panel);
-  }
+  return refreshOpenClassScores(tab, activeDetailId);
 }
 
 function openWorkInStream(classId, asgnId) {
   window.__streamFocusAsgn = String(asgnId);
-  showStudentClassTab('stream');
-  var el = document.getElementById('stream-asgn-' + asgnDomId(asgnId));
-  if (el) el.scrollIntoView({ block: 'start' });
+  Promise.resolve(showStudentClassTab('stream')).then(function () {
+    var el = document.getElementById('stream-asgn-' + asgnDomId(asgnId));
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
+  });
 }
 
 
@@ -1108,12 +1156,7 @@ function studentTurnInBlock(classId, a) {
     if (!lock) {
       actions += '<button type="button" class="asgn-unsubmit" onclick=\'unsubmitStudentAssignment(' + JSON.stringify(classId) + ',' + JSON.stringify(a.id) + ')\'>Unsubmit</button>';
     }
-    var scored = sub.score != null && String(sub.score) !== '';
-    var scoreBanner = scored
-      ? '<div class="asgn-score-banner"><div class="asgn-score-kicker">Score</div><div class="asgn-score-num">' + prismEscHtml(String(sub.score)) + (a.pts ? '<span>/ ' + prismEscHtml(String(a.pts)) + '</span>' : '') + '</div></div>'
-      : '';
     return '<div class="asgn-turnin is-done">'
-      + scoreBanner
       + '<div class="asgn-turnin-title">Your work</div>'
       + noteHtml
       + studentSubmissionFilesHtml(sub)
@@ -1199,6 +1242,7 @@ async function refreshStudentWorkView(classId, asgnId) {
     var tab = activeTab ? activeTab.dataset.tab : 'stream';
     var el = document.getElementById('class-panel-content');
     if (el) {
+      snapshotOpenAcc(el);
       el.innerHTML = buildPanel(tab, classId);
       bindPeoplePeeks(el);
       prismFitTurnInNotes(el);
@@ -1315,13 +1359,75 @@ function prismFitTurnInNote(el) {
   if (!next) return;
   el.style.height = (next + 4) + 'px';
 }
+function studentAccIsOpen(key, fallback) {
+  if (fallback) return true;
+  var map = window.__openStudentAcc;
+  var id = String(activeDetailId || '') + ':' + key;
+  if (map && Object.prototype.hasOwnProperty.call(map, id)) return !!map[id];
+  return false;
+}
+function snapshotOpenAcc(root) {
+  if (!root || !root.querySelectorAll || !activeDetailId) return;
+  if (!window.__openStudentAcc) window.__openStudentAcc = {};
+  var cid = String(activeDetailId);
+  root.querySelectorAll('details[data-acc]').forEach(function (el) {
+    window.__openStudentAcc[cid + ':' + el.getAttribute('data-acc')] = !!el.open;
+  });
+}
+function prismRememberAcc(details) {
+  if (!details || !details.getAttribute || !activeDetailId) return;
+  var key = details.getAttribute('data-acc');
+  if (!key) return;
+  if (!window.__openStudentAcc) window.__openStudentAcc = {};
+  window.__openStudentAcc[String(activeDetailId) + ':' + key] = !!details.open;
+}
 function prismFitTurnInNotes(root) {
+  if (root && root.tagName === 'DETAILS') prismRememberAcc(root);
   var scope = root && root.querySelectorAll ? root : document;
   function run() {
     scope.querySelectorAll('.asgn-turnin textarea').forEach(prismFitTurnInNote);
   }
   run();
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+}
+function prismGuardOpenCards() {
+  var wheelAt = 0;
+  var press = null;
+  function markWheel() { wheelAt = Date.now(); }
+  window.addEventListener('wheel', markWheel, { capture: true, passive: true });
+  window.addEventListener('touchmove', markWheel, { capture: true, passive: true });
+  document.addEventListener('pointerdown', function (e) {
+    var summary = e.target && e.target.closest && e.target.closest('.student-mat-acc > summary, .student-asgn-acc > summary');
+    press = summary ? { x: e.clientX, y: e.clientY, t: Date.now(), node: summary, moved: false } : null;
+  }, true);
+  document.addEventListener('pointermove', function (e) {
+    if (!press || press.moved) return;
+    if (Math.abs(e.clientX - press.x) + Math.abs(e.clientY - press.y) > 8) press.moved = true;
+  }, true);
+  function scrollClose(details) {
+    var recentWheel = Date.now() - wheelAt < 400;
+    var realPress = press && !press.moved && Date.now() - press.t < 700 && (!details || details.contains(press.node));
+    return recentWheel && !realPress;
+  }
+  document.addEventListener('click', function (e) {
+    var summary = e.target && e.target.closest && e.target.closest('.student-mat-acc > summary, .student-asgn-acc > summary');
+    if (!summary) return;
+    var dragging = press && press.node === summary && press.moved;
+    if (dragging || scrollClose(summary.parentElement)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+  document.addEventListener('toggle', function (e) {
+    var details = e.target;
+    if (!details || !details.classList) return;
+    if (!details.classList.contains('student-mat-acc') && !details.classList.contains('student-asgn-acc')) return;
+    if (!details.open && scrollClose(details)) {
+      requestAnimationFrame(function () { details.open = true; });
+      return;
+    }
+    prismRememberAcc(details);
+  }, true);
 }
 function studentAssignmentStreamHtml(classId, a, startOpen) {
   var sub = getSubmissionMap(classId)[String(a.id)];
@@ -1336,7 +1442,8 @@ function studentAssignmentStreamHtml(classId, a, startOpen) {
   var scoreBadge = scored
     ? '<div class="asgn-score"><b>' + prismEscHtml(String(sub.score)) + (a.pts ? '<small>/' + prismEscHtml(String(a.pts)) + '</small>' : '') + '</b><span>Score</span></div>'
     : '';
-  var html = '<details class="student-mat-acc"' + (startOpen ? ' open' : '') + ' ontoggle="prismFitTurnInNotes(this)">'
+  var accKey = 'asgn-' + asgnDomId(a.id);
+  var html = '<details class="student-mat-acc" data-acc="' + prismEscAttr(accKey) + '"' + (studentAccIsOpen(accKey, startOpen) ? ' open' : '') + ' ontoggle="prismFitTurnInNotes(this)">'
     + '<summary><div class="mat-icon-box" style="background:#fce7f3;">ASG</div>'
     + '<div class="mat-info"><div class="mat-title">' + prismEscHtml(a.title || 'Assignment') + '</div>'
     + '<div class="mat-meta">' + prismEscHtml(metaBits.join(' · ')) + '</div></div>'
@@ -1700,7 +1807,8 @@ function studentMaterialCardHtml(classId, it) {
   var noteHtml = message
     ? '<div class="student-mat-note">' + (typeof prismLinkifyHtml === 'function' ? prismLinkifyHtml(message) : prismEscHtml(message)) + '</div>'
     : '';
-  return '<details class="student-mat-acc">'
+  var accKey = 'mat-' + asgnDomId(it.id || it.title || 'material');
+  return '<details class="student-mat-acc" data-acc="' + prismEscAttr(accKey) + '"' + (studentAccIsOpen(accKey, false) ? ' open' : '') + ' ontoggle="prismFitTurnInNotes(this)">'
     + '<summary>'
     + '<div class="mat-icon-box" style="background:' + (bgs[kind] || '#f5f3ff') + '">' + icon + '</div>'
     + '<div class="mat-info"><div class="mat-title">' + prismEscHtml(it.title || 'Material') + '</div>'

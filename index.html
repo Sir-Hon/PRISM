@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM — Student Dashboard</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=44"/>
+  <link rel="stylesheet" href="portal.css?v=46"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
@@ -210,7 +210,7 @@
     .asgn-due.overdue { color:#ef4444; }
 
     /* Assignment tab: one block per assignment name — expand to see submission, then Open for full view */
-    .student-asgn-acc { border:1.5px solid #fbcfe8; border-radius:12px; margin-bottom:.65rem; background:#fffafd; overflow:hidden; }
+    .student-asgn-acc { border:1.5px solid #fbcfe8; border-radius:12px; margin-bottom:.65rem; background:#fffafd; overflow:visible; }
     .student-asgn-acc > summary { list-style:none; display:flex; align-items:center; gap:.9rem; padding:.9rem 1.1rem; cursor:pointer; user-select:none; }
     .student-asgn-acc > summary::-webkit-details-marker { display:none; }
     .student-asgn-acc > summary::after { content:'▸'; margin-left:auto; font-size:.72rem; color:#9ca3af; flex-shrink:0; transition:transform .18s; }
@@ -224,7 +224,7 @@
     .mat-info { flex:1; min-width:0; }
     .mat-title { font-weight:700; font-size:.9rem; color:#16132b; }
     .mat-meta  { font-size:.75rem; color:#9ca3af; margin-top:2px; }
-    .student-mat-acc { border:1.5px solid #e4dffa; border-radius:12px; margin-bottom:.65rem; background:#faf9ff; overflow:hidden; }
+    .student-mat-acc { border:1.5px solid #e4dffa; border-radius:12px; margin-bottom:.65rem; background:#faf9ff; overflow:visible; }
     .student-mat-acc > summary { list-style:none; display:flex; align-items:center; gap:.9rem; padding:.9rem 1.1rem; cursor:pointer; user-select:none; }
     .student-mat-acc > summary::-webkit-details-marker { display:none; }
     .student-mat-acc > summary::after { content:'View'; margin-left:auto; font-size:.72rem; font-weight:800; color:#6d28d9; background:#ede9fe; border-radius:999px; padding:.22rem .6rem; flex-shrink:0; }
@@ -370,7 +370,7 @@
 <body>
 <script src="api.js?v=64"></script>
 <script src="script.js?v=24"></script>
-<script src="portal-sidebar.js?v=37"></script>
+<script src="portal-sidebar.js?v=39"></script>
 <div class="topbar">
   <a class="topbar-logo" href="index.html"><div class="topbar-logo-gem"><img src="Prismcrys.png" style="width:100%;height:100%;object-fit:contain;display:block;" alt="PRISM"/></div>PRISM</a>
   <div class="topbar-spacer"></div>
@@ -424,6 +424,6 @@
 
 
 
-<script src="pages/index.js?v=57"></script>
+<script src="pages/index.js?v=60"></script>
 </body>
 </html>

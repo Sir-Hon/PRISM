@@ -4,6 +4,8 @@ var attendanceData = null;
 var assessmentData = null;
 var saveTimer = null;
 var sheetLoadToken = 0;
+var sheetSaveChain = Promise.resolve();
+var sheetLocalStamp = {};
 
 function sheetEsc(s) {
   return String(s == null ? '' : s)
@@ -264,6 +266,13 @@ function readLocalSheet(kind, classId, studentId) {
   }
 }
 
+function writeLocalSheet(kind, classId, studentId, payload) {
+  var key = sheetLocalKey(kind, classId, studentId);
+  localStorage.setItem(key, JSON.stringify(payload));
+  sheetLocalStamp[key] = Date.now();
+  return key;
+}
+
 function applyAttendance(saved, student) {
   var base = blankAttendance(student);
   if (!saved || typeof saved !== 'object') return base;
@@ -333,12 +342,17 @@ async function loadCurrentSheet() {
   var token = ++sheetLoadToken;
   var classId = activeClassId;
   var studentId = sheetStudentId;
+  var localKey = sheetLocalKey(kind, classId, studentId);
+  await sheetSaveChain;
+  if (token !== sheetLoadToken || activeClassId !== classId || sheetStudentId !== studentId) return;
   var saved = readLocalSheet(kind, classId, studentId);
+  var stampAtFetch = sheetLocalStamp[localKey] || 0;
   if (typeof PrismRecords !== 'undefined') {
     try {
       var res = await PrismRecords.getSheet(classId, studentId, kind);
       if (token !== sheetLoadToken) return;
-      if (res && res.sheet) saved = res.sheet;
+      var localIsNewer = (sheetLocalStamp[localKey] || 0) > stampAtFetch;
+      if (res && res.sheet && !localIsNewer) saved = res.sheet;
     } catch (e) {
       if (token !== sheetLoadToken) return;
       sheetStatus('Showing the copy saved on this browser');
@@ -953,18 +967,22 @@ function flushSave() {
   var payload = kind === 'attendance' ? attendanceData : kind === 'assessment' ? assessmentData : null;
   var classId = activeClassId;
   var studentId = sheetStudentId;
-  if (!kind || !payload || !classId || !studentId) return Promise.resolve();
-  try {
-    localStorage.setItem(sheetLocalKey(kind, classId, studentId), JSON.stringify(payload));
-  } catch (e) { /* ignore quota */ }
+  if (!kind || !payload || !classId || !studentId) return sheetSaveChain;
+  var snapshot;
+  try { snapshot = JSON.parse(JSON.stringify(payload)); } catch (e) { snapshot = payload; }
+  try { writeLocalSheet(kind, classId, studentId, snapshot); } catch (e2) { /* ignore quota */ }
   if (typeof PrismRecords === 'undefined') {
     sheetStatus('Saved on this browser');
-    return Promise.resolve();
+    return sheetSaveChain;
   }
   sheetStatus('Saving…');
-  return PrismRecords.saveSheet(classId, studentId, kind, payload).then(function () {
-    if (activeClassId === classId && sheetStudentId === studentId && (activeView === kind)) sheetStatus('Saved');
+  var job = sheetSaveChain.catch(function () {}).then(function () {
+    return PrismRecords.saveSheet(classId, studentId, kind, snapshot);
+  }).then(function () {
+    if (activeClassId === classId && sheetStudentId === studentId && activeView === kind) sheetStatus('Saved');
   }).catch(function () {
     if (activeClassId === classId && sheetStudentId === studentId) sheetStatus('Saved on this browser. The server copy did not update.');
   });
+  sheetSaveChain = job.then(function () {}, function () {});
+  return job;
 }

@@ -1,6 +1,7 @@
 var statusRecords = [];
 var statusSelected = '';
 var statusKind = 'assessment';
+var statusRefreshToken = 0;
 
 function statusEsc(s) {
   return String(s == null ? '' : s)
@@ -509,8 +510,33 @@ function bindStatusPage() {
       if (!btn) return;
       statusKind = btn.getAttribute('data-kind') || 'assessment';
       renderStatusSheet();
+      refreshOpenStatus();
     });
   }
+}
+
+function statusRowStamp(row) {
+  if (!row) return '';
+  try { return JSON.stringify({ attendance: row.attendance || null, assessment: row.assessment || null }); }
+  catch (e) { return ''; }
+}
+
+function refreshOpenStatus() {
+  if (!statusSelected || typeof PrismRecords === 'undefined' || !PrismRecords.myStatus) return Promise.resolve();
+  var token = ++statusRefreshToken;
+  var selected = statusSelected;
+  var before = statusRowStamp(statusSelectedRow());
+  return PrismRecords.myStatus().then(function (rows) {
+    if (token !== statusRefreshToken || statusSelected !== selected) return;
+    statusRecords = rows || [];
+    statusRecords.forEach(function (row) {
+      if (typeof prismCoverRecall === 'function') row.cover = prismCoverRecall(row.class_id);
+    });
+    var after = statusRowStamp(statusSelectedRow());
+    if (after === before) return;
+    renderStatusList();
+    renderStatusSheet();
+  }).catch(function () {});
 }
 
 function statusFromJoined() {
@@ -576,4 +602,8 @@ document.addEventListener('DOMContentLoaded', function () {
   bindStatusPage();
   if (typeof initSidebar === 'function') initSidebar('status');
   loadStatus();
+});
+
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible') refreshOpenStatus();
 });

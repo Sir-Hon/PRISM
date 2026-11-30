@@ -289,7 +289,9 @@ html[data-theme="dark"] #prism-file-preview .prism-doc-view h3 {
   z-index: 420;
   width: min(380px, calc(100vw - 16px));
   max-height: min(70vh, 520px);
-  overflow: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
@@ -302,6 +304,51 @@ html[data-theme="dark"] #prism-file-preview .prism-doc-view h3 {
   font-size: 1rem;
   font-weight: 800;
   margin-bottom: .35rem;
+  flex-shrink: 0;
+}
+.topbar-ann-filters {
+  display: flex;
+  gap: .4rem;
+  margin: .15rem 0 .35rem;
+  flex-shrink: 0;
+}
+.topbar-ann-filter {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: .32rem .75rem;
+  font: inherit;
+  font-size: .75rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.topbar-ann-filter.is-on {
+  background: #7c3aed;
+  border-color: #7c3aed;
+  color: #fff;
+}
+.topbar-ann-filter-count {
+  display: inline-block;
+  margin-left: .28rem;
+  min-width: 1.05rem;
+  padding: 0 .32rem;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #6d28d9;
+  font-size: .68rem;
+  line-height: 1.35;
+  text-align: center;
+}
+.topbar-ann-filter.is-on .topbar-ann-filter-count {
+  background: rgba(255, 255, 255, .22);
+  color: #fff;
+}
+#prism-ann-list,
+#prism-work-list {
+  overflow: auto;
+  min-height: 0;
+  flex: 1 1 auto;
 }
 .topbar-ann-section {
   margin: .85rem 0 .1rem;
@@ -955,6 +1002,9 @@ html[data-theme="dark"] .topbar-ann-btn.is-failing {
 html[data-theme="dark"] .topbar-ann-pill.is-fail { background: #450a0a; color: #fecaca; }
 html[data-theme="dark"] .topbar-ann-panel { box-shadow: 0 16px 40px rgba(0,0,0,.45); }
 html[data-theme="dark"] .topbar-ann-pill { background: #3b2d16; color: #fcd34d; }
+html[data-theme="dark"] .topbar-ann-filter { border-color: #4c3a62; color: #d1d5db; }
+html[data-theme="dark"] .topbar-ann-filter.is-on { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+html[data-theme="dark"] .topbar-ann-filter:not(.is-on) .topbar-ann-filter-count { background: #3b0764; color: #e9d5ff; }
 
 html[data-theme="dark"] table:not(#prism-file-preview table),
 html[data-theme="dark"] th:not(#prism-file-preview th),
@@ -1171,15 +1221,15 @@ html[data-theme="dark"] .icon-btn.red {
 }
 
 html[data-theme="dark"] .paper,
-html[data-theme="dark"] .paper thead,
-html[data-theme="dark"] .paper th,
-html[data-theme="dark"] .paper td,
-html[data-theme="dark"] .paper tr:hover td,
+html[data-theme="dark"] .paper thead:not(#prism-file-preview thead),
+html[data-theme="dark"] .paper th:not(#prism-file-preview th),
+html[data-theme="dark"] .paper td:not(#prism-file-preview td),
+html[data-theme="dark"] .paper tr:hover td:not(#prism-file-preview td),
 html[data-theme="dark"] .cor-doc,
-html[data-theme="dark"] .cor-doc thead,
-html[data-theme="dark"] .cor-doc th,
-html[data-theme="dark"] .cor-doc td,
-html[data-theme="dark"] .cor-doc tr:hover td {
+html[data-theme="dark"] .cor-doc thead:not(#prism-file-preview thead),
+html[data-theme="dark"] .cor-doc th:not(#prism-file-preview th),
+html[data-theme="dark"] .cor-doc td:not(#prism-file-preview td),
+html[data-theme="dark"] .cor-doc tr:hover td:not(#prism-file-preview td) {
   background: #fff !important;
   color: #16132b !important;
 }
