@@ -456,6 +456,10 @@ function initSidebar(activePage) {
             btn.innerHTML = diamondSVG(cls.color || '#7c3aed', 13) +
               '<span class="sidebar-class-name">' + prismSidebarEsc(cls.subject) + '</span>';
             btn.onclick = function () {
+              if (typeof switchTeacherClass === 'function') {
+                switchTeacherClass(cls.id);
+                return;
+              }
               window.location.href = 'teacher-class.html?class=' + encodeURIComponent(cls.id);
             };
             classCont.appendChild(btn);
@@ -530,8 +534,10 @@ function prismRefreshSidebarClasses(role, activePage) {
           subject: c.subject,
           color: c.color || '#7c3aed',
           code: c.code,
+          course_code: c.course_code || '',
           teacher_id: c.teacher_id || uid,
-          student_count: parseInt(c.student_count, 10) || 0
+          student_count: parseInt(c.student_count, 10) || 0,
+          has_cover: c.has_cover == 1 || c.has_cover === true || c.has_cover === '1'
         };
       });
       localStorage.setItem('prism_classes_' + uid, JSON.stringify(normalized));
@@ -542,8 +548,11 @@ function prismRefreshSidebarClasses(role, activePage) {
           classId: cls.id,
           teacherId: cls.teacher_id,
           subject: cls.subject,
+          course_code: cls.course_code || '',
           color: cls.color || '',
-          joinedAt: cls.joined_at || ''
+          code: cls.code || '',
+          joinedAt: cls.joined_at || '',
+          has_cover: cls.has_cover == 1 || cls.has_cover === true || cls.has_cover === '1'
         };
       });
       localStorage.setItem('prism_joined_' + uid, JSON.stringify(joined));

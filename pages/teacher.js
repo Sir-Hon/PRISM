@@ -133,6 +133,7 @@ function persistTeacherClassesLocal() {
       subject: c.subject,
       color: c.color || '#7c3aed',
       code: c.code,
+      course_code: c.course_code || '',
       teacher_id: c.teacher_id || TEACHER_ID,
       student_count: parseInt(c.student_count, 10) || 0,
       has_cover: !!cover || flagged,
@@ -396,7 +397,7 @@ function renderClassGrid() {
     card.className = 'gc-card gc-card-edit';
     card.setAttribute('data-class-id', String(cls.id || '').replace(/[^A-Za-z0-9_-]/g, ''));
     card.innerHTML = '<div class="gc-card-top"><div class="gc-card-title"></div></div>'
-      + '<div class="gc-card-body"><div class="gc-meta"></div><button type="button" class="gc-del">Delete</button></div>';
+      + '<div class="gc-card-body"><div class="gc-meta"></div><button type="button" class="gc-edit">Edit</button><button type="button" class="gc-del">Delete</button></div>';
     var top = card.querySelector('.gc-card-top');
     card.querySelector('.gc-card-title').textContent = cls.subject || 'Subject';
     if (typeof prismBannerMount === 'function') {
@@ -409,9 +410,31 @@ function renderClassGrid() {
     } else {
       top.style.background = color;
     }
-    card.querySelector('.gc-meta').textContent = (cls.code ? cls.code + ' · ' : '') + count + ' student' + (count === 1 ? '' : 's');
+    var bits = [];
+    if (cls.course_code) bits.push(cls.course_code);
+    if (cls.code) bits.push(cls.code);
+    bits.push(count + ' student' + (count === 1 ? '' : 's'));
+    card.querySelector('.gc-meta').textContent = bits.join(' · ');
     card.addEventListener('click', function () {
       window.location.href = 'teacher-class.html?class=' + encodeURIComponent(cls.id);
+    });
+    card.querySelector('.gc-edit').addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (typeof prismOpenSubjectEditor !== 'function') return;
+      prismOpenSubjectEditor(cls, function (next) {
+        var previous = cls.code;
+        Object.assign(cls, next);
+        if (previous && previous !== cls.code) {
+          var idx = getCodeIndex();
+          delete idx[previous];
+          if (cls.code) idx[cls.code] = { classId: cls.id, teacherId: TEACHER_ID, subject: cls.subject };
+          saveCodeIndex(idx);
+        }
+        persistTeacherClassesLocal();
+        renderClassGrid();
+        if (typeof initSidebar === 'function') initSidebar('home');
+      });
     });
     card.querySelector('.gc-del').addEventListener('click', function (ev) {
       ev.preventDefault();
@@ -574,14 +597,15 @@ function closeCreateClass() {
 }
 
 async function handleCreateClass() {
-  const subject = document.getElementById('cc-subject').value.trim();
+    const subject = document.getElementById('cc-subject').value.trim();
+  const course = (document.getElementById('cc-code').value || '').trim();
   const msgEl = document.getElementById('cc-msg');
   if (!subject) { msgEl.textContent='Subject name is required.'; msgEl.className='form-msg err'; return; }
   var createBtn = document.querySelector('#create-subject-panel .m-btn.primary');
   if (typeof prismSetBusy === 'function') prismSetBusy(createBtn, true, 'Creating…');
   try {
     const colorIdx = CLASSES.length % CLASS_COLORS.length;
-    const data = await PrismClasses.create(subject, CLASS_COLORS[colorIdx]);
+    const data = await PrismClasses.create(subject, CLASS_COLORS[colorIdx], course);
     const code = (data.code || '').toUpperCase();
     // Sync join code to localStorage
     const idx = getCodeIndex();
@@ -591,14 +615,14 @@ async function handleCreateClass() {
       id: data.id,
       subject: data.subject || subject,
       code: code,
+      course_code: data.course_code || course,
       color: data.color || CLASS_COLORS[colorIdx],
       teacher_id: TEACHER_ID,
     });
     await refreshClassData(data.id);
     persistTeacherClassesLocal();
     activeClassId = data.id;
-    document.getElementById('cc-code').value = code;
-    msgEl.textContent = 'Class created. Share the join code above with students.';
+    msgEl.textContent = 'Class created. Students join with ' + code + '.';
     msgEl.className = 'form-msg ok';
     renderClassGrid();
     if (typeof initSidebar === 'function') initSidebar('home');

@@ -416,21 +416,21 @@ function prismTeacherGateControls(kind, item, people) {
     });
     bits.push('open for ' + names.join(', '));
   }
-  var secOpts = '<option value="">Section</option>' + sections.map(function (section) {
+  var secOpts = '<option value="">Choose a section</option>' + sections.map(function (section) {
     return '<option value="' + prismEscAttr(section) + '">' + prismEscHtml(section) + '</option>';
   }).join('');
-  var stuOpts = '<option value="">Student</option>' + (people || []).map(function (person) {
+  var stuOpts = '<option value="">Choose a student</option>' + (people || []).map(function (person) {
     var label = (person.name || person.id || 'Student') + (person.section ? ' · ' + person.section : '');
     return '<option value="' + prismEscAttr(person.id || '') + '">' + prismEscHtml(label) + '</option>';
   }).join('');
   var state = gate.closed ? 'Closed' : 'Open';
   var main = gate.closed
-    ? '<button type="button" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"open")\'>Open for everyone</button>'
-      + '<label>Section <select id="gate-sec-' + safe + '">' + secOpts + '</select></label>'
-      + '<button type="button" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"section", document.getElementById("gate-sec-' + safe + '").value)\'>Open for section</button>'
-      + '<label>Student <select id="gate-stu-' + safe + '">' + stuOpts + '</select></label>'
-      + '<button type="button" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"student", document.getElementById("gate-stu-' + safe + '").value)\'>Open for student</button>'
-    : '<button type="button" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"close")\'>Close</button>';
+    ? '<button type="button" title="Open for everyone" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"open")\'>Open for everyone</button>'
+      + '<select id="gate-sec-' + safe + '" aria-label="Section" title="Choose a section">' + secOpts + '</select>'
+      + '<button type="button" title="Open for the section you chose" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"section", document.getElementById("gate-sec-' + safe + '").value)\'>Open for section</button>'
+      + '<select id="gate-stu-' + safe + '" aria-label="Student" title="Choose a student">' + stuOpts + '</select>'
+      + '<button type="button" title="Open for the student you chose" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"student", document.getElementById("gate-stu-' + safe + '").value)\'>Open for student</button>'
+    : '<button type="button" title="Close this for students" onclick=\'prismSetWorkGate(' + JSON.stringify(kind) + ',' + JSON.stringify(id) + ',"close")\'>Close</button>';
   return '<div class="work-gate"><span class="work-gate-state">' + prismEscHtml(state + (bits.length ? ' · ' + bits.join(' · ') : '')) + '</span>'
     + main + '</div>';
 }
@@ -474,6 +474,79 @@ function prismFormatAssignmentDue(dateStr, timeStr) {
   if (t) return prismFormatDueLine(dateStr, t);
   const d = new Date(dateStr + 'T12:00:00');
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function prismOpenSubjectEditor(cls, onSaved) {
+  if (!cls || !cls.id) return;
+  var old = document.getElementById('subject-edit');
+  if (old) old.remove();
+  var colors = ['#7c3aed', '#0d9488', '#2563eb', '#d97706', '#be123c', '#15803d', '#0f766e', '#6d28d9'];
+  var chosen = /^#[0-9a-fA-F]{6}$/.test(String(cls.color || '')) ? String(cls.color).toLowerCase() : '#7c3aed';
+  var overlay = document.createElement('div');
+  overlay.id = 'subject-edit';
+  overlay.className = 'subject-edit';
+  overlay.innerHTML = '<form class="subject-edit-sheet">'
+    + '<h2>Edit subject</h2>'
+    + '<label>Subject name<input name="subject" maxlength="120" required></label>'
+    + '<label>Course code<input name="course_code" maxlength="40" placeholder="Optional, such as IT 301"></label>'
+    + '<label>Join code<input name="code" maxlength="12" autocapitalize="characters" spellcheck="false"></label>'
+    + '<div class="subject-edit-colors"></div>'
+    + '<p class="subject-edit-msg" role="status"></p>'
+    + '<div class="subject-edit-actions"><button type="button" class="subject-edit-cancel">Cancel</button><button type="submit" class="subject-edit-save">Save</button></div>'
+    + '</form>';
+  var form = overlay.querySelector('form');
+  form.subject.value = cls.subject || '';
+  form.course_code.value = cls.course_code || '';
+  form.code.value = cls.code || '';
+  var swatches = overlay.querySelector('.subject-edit-colors');
+  colors.forEach(function (color) {
+    var dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'subject-edit-dot' + (color === chosen ? ' is-on' : '');
+    dot.style.background = color;
+    dot.setAttribute('aria-label', 'Color ' + color);
+    dot.onclick = function () {
+      chosen = color;
+      swatches.querySelectorAll('.subject-edit-dot').forEach(function (el) { el.classList.toggle('is-on', el === dot); });
+    };
+    swatches.appendChild(dot);
+  });
+  function shut() { overlay.remove(); }
+  overlay.querySelector('.subject-edit-cancel').onclick = shut;
+  overlay.addEventListener('click', function (ev) { if (ev.target === overlay) shut(); });
+  form.onsubmit = function (ev) {
+    ev.preventDefault();
+    var msg = overlay.querySelector('.subject-edit-msg');
+    var save = overlay.querySelector('.subject-edit-save');
+    var subject = String(form.subject.value || '').trim();
+    var course = String(form.course_code.value || '').trim();
+    var code = String(form.code.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!subject) { msg.textContent = 'Subject name is required.'; return; }
+    if (code.length < 4) { msg.textContent = 'The join code needs at least 4 letters or numbers.'; return; }
+    msg.textContent = '';
+    if (typeof prismSetBusy === 'function') prismSetBusy(save, true, 'Saving…');
+    PrismClasses.update({
+      class_id: cls.id,
+      subject: subject,
+      course_code: course,
+      code: code,
+      color: chosen
+    }).then(function (data) {
+      var next = {
+        subject: (data && data.subject) || subject,
+        course_code: (data && data.course_code) || course,
+        code: (data && data.code) || code,
+        color: (data && data.color) || chosen
+      };
+      shut();
+      if (typeof onSaved === 'function') onSaved(next);
+    }).catch(function (err) {
+      msg.textContent = (err && err.message) ? err.message : 'Could not save this subject.';
+      if (typeof prismSetBusy === 'function') prismSetBusy(save, false);
+    });
+  };
+  document.body.appendChild(overlay);
+  form.subject.focus();
 }
 
 function prismTeacherClassLabel(c) {
@@ -1195,8 +1268,11 @@ const PrismClasses = {
     const data = await apiGet('classes', 'cover', { class_id });
     return data.cover || '';
   },
-  async create(subject, color) {
-    return await apiCall('classes', 'create', 'POST', { subject, color });
+  async create(subject, color, course_code) {
+    return await apiCall('classes', 'create', 'POST', { subject, color, course_code: course_code || '' });
+  },
+  async update(fields) {
+    return await apiCall('classes', 'update', 'POST', fields || {});
   },
   async join(code) {
     return await apiCall('classes', 'join', 'POST', { code });
@@ -1806,6 +1882,13 @@ function prismPlacePeoplePeek(anchor) {
   card.style.top = top + 'px';
 }
 
+function prismPersonPhoto(person, card, anchor) {
+  var raw = (card && card.avatar) || (person && person.avatar) || '';
+  var src = prismSafeAvatarUrl(raw);
+  if (src) return src;
+  return prismPeekPhoto(anchor);
+}
+
 function prismPeekPhoto(anchor) {
   var row = anchor && anchor.closest ? anchor.closest('.people-row') : null;
   var img = row && row.querySelector('img.people-av');
@@ -1842,7 +1925,7 @@ function prismPaintPeoplePeek(anchor, person, card) {
   node.appendChild(banner);
   var body = document.createElement('div');
   body.className = 'people-peek-body';
-  var photo = prismPeekPhoto(anchor);
+  var photo = prismPersonPhoto(person, card, anchor);
   if (photo) {
     var av = document.createElement('img');
     av.className = 'people-peek-av';
@@ -1872,6 +1955,16 @@ function prismPaintPeoplePeek(anchor, person, card) {
   bio.textContent = said || (card ? 'No bio yet.' : 'Please wait');
   if (!said) bio.classList.add('is-empty');
   body.appendChild(bio);
+  var open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'people-peek-open';
+  open.textContent = 'View profile';
+  open.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    prismOpenPeopleProfile(anchor, person, card);
+  });
+  body.appendChild(open);
   node.appendChild(body);
   node.addEventListener('mouseenter', prismCancelPeekHide);
   node.addEventListener('mouseleave', function () {
@@ -1882,6 +1975,113 @@ function prismPaintPeoplePeek(anchor, person, card) {
   __prismPeekCard = node;
   prismPlacePeoplePeek(anchor);
   __prismPeekReplacing = false;
+}
+
+function prismProfileSince(value) {
+  var raw = String(value || '').trim();
+  if (!raw) return '';
+  var when = new Date(raw.replace(' ', 'T'));
+  if (isNaN(when.getTime())) return '';
+  return when.toLocaleDateString(undefined, { year: 'numeric', month: 'long' });
+}
+
+function prismOpenPeopleProfile(anchor, person, card) {
+  prismHidePeoplePeek();
+  var old = document.getElementById('people-profile');
+  if (old) old.remove();
+  var overlay = document.createElement('div');
+  overlay.id = 'people-profile';
+  overlay.className = 'people-profile';
+  var sheet = document.createElement('div');
+  sheet.className = 'people-profile-sheet';
+  overlay.appendChild(sheet);
+  function paint(data) {
+    sheet.textContent = '';
+    var look = data && data.banner;
+    var color = (look && /^#[0-9a-fA-F]{6}$/.test(look.color || '')) ? look.color : (person.role === 'teacher' ? '#0d9488' : '#7c3aed');
+    var banner = document.createElement('div');
+    banner.className = 'people-profile-banner';
+    banner.style.backgroundColor = color;
+    var image = look && typeof prismSafeAvatarUrl === 'function' ? prismSafeAvatarUrl(look.image) : '';
+    if (image) {
+      var pic = document.createElement('img');
+      pic.alt = '';
+      pic.src = image;
+      banner.appendChild(pic);
+    }
+    sheet.appendChild(banner);
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'people-profile-close';
+    close.setAttribute('aria-label', 'Close profile');
+    close.textContent = 'Close';
+    close.addEventListener('click', shut);
+    sheet.appendChild(close);
+    var body = document.createElement('div');
+    body.className = 'people-profile-body';
+    var photo = prismPersonPhoto(person, data, anchor);
+    if (photo) {
+      var av = document.createElement('img');
+      av.className = 'people-profile-av';
+      av.alt = '';
+      av.src = photo;
+      body.appendChild(av);
+    } else {
+      var mark = document.createElement('span');
+      mark.className = 'people-profile-av';
+      mark.textContent = String((data && data.name) || person.name || '?').trim().charAt(0).toUpperCase() || '?';
+      body.appendChild(mark);
+    }
+    var name = document.createElement('h2');
+    name.textContent = (data && data.name) || person.name || 'Member';
+    body.appendChild(name);
+    var meta = document.createElement('p');
+    meta.className = 'people-profile-meta';
+    var role = ((data && data.role) || person.role || '') === 'teacher' ? 'Teacher' : 'Student';
+    var section = (data && data.section) || person.section || '';
+    meta.textContent = section ? role + ' · ' + section : role;
+    body.appendChild(meta);
+    var since = prismProfileSince(data && data.since);
+    if (since) {
+      var joined = document.createElement('p');
+      joined.className = 'people-profile-since';
+      joined.textContent = 'Member since ' + since;
+      body.appendChild(joined);
+    }
+    var bio = document.createElement('p');
+    bio.className = 'people-profile-bio';
+    var said = String((data && data.bio) || '').trim();
+    bio.textContent = said || (data ? 'No bio yet.' : 'Please wait');
+    if (!said) bio.classList.add('is-empty');
+    body.appendChild(bio);
+    sheet.appendChild(body);
+  }
+  function shut() {
+    document.removeEventListener('keydown', onKey);
+    overlay.remove();
+  }
+  function onKey(ev) {
+    if (ev.key === 'Escape') shut();
+  }
+  paint(card || __prismPeekCache[String(person.id)] || null);
+  overlay.addEventListener('click', function (ev) {
+    if (ev.target === overlay) shut();
+  });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(overlay);
+  var closer = sheet.querySelector('.people-profile-close');
+  if (closer) closer.focus();
+  if (card || __prismPeekCache[String(person.id)]) return;
+  if (typeof PrismProfile === 'undefined' || !PrismProfile.peek) return;
+  PrismProfile.peek(person.id).then(function (next) {
+    if (!next || !document.body.contains(overlay)) return;
+    __prismPeekCache[String(person.id)] = next;
+    paint(next);
+  }).catch(function () {
+    if (!document.body.contains(overlay)) return;
+    var bio = sheet.querySelector('.people-profile-bio');
+    if (bio) bio.textContent = 'Profile is unavailable.';
+  });
 }
 
 function prismShowPeoplePeek(anchor, person) {

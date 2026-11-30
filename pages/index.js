@@ -226,6 +226,33 @@ async function loadStudentQuizzesOnce() {
   } catch (e) { console.warn('loadStudentQuizzesOnce:', e); }
 }
 
+function prismRunPool(items, limit, worker) {
+  var list = items || [];
+  var size = limit > 0 ? limit : 1;
+  var cursor = 0;
+  var running = 0;
+  return new Promise(function (resolve) {
+    function step() {
+      if (cursor >= list.length && running === 0) {
+        resolve();
+        return;
+      }
+      while (running < size && cursor < list.length) {
+        var item = list[cursor++];
+        running++;
+        Promise.resolve(worker(item)).then(function () {
+          running--;
+          step();
+        }, function () {
+          running--;
+          step();
+        });
+      }
+    }
+    step();
+  });
+}
+
 async function loadClassDataFromAPI(force) {
   try {
     var dashAt = 0;
@@ -243,7 +270,7 @@ async function loadClassDataFromAPI(force) {
     var joined = {};
     classesList.forEach(function(cls) {
       if (cls.cover && String(cls.cover).indexOf('data:image/') === 0) rememberClassCover(cls.id, cls.cover);
-      joined[cls.id] = { classId: cls.id, teacherId: cls.teacher_id, subject: cls.subject, color: cls.color || '', code: cls.code || '', joinedAt: cls.joined_at || '', has_cover: cls.has_cover == 1 || cls.has_cover === true || cls.has_cover === '1' };
+      joined[cls.id] = { classId: cls.id, teacherId: cls.teacher_id, subject: cls.subject, course_code: cls.course_code || '', color: cls.color || '', code: cls.code || '', joinedAt: cls.joined_at || '', has_cover: cls.has_cover == 1 || cls.has_cover === true || cls.has_cover === '1' };
       if (String(activeDetailId) === String(cls.id)) {
         var openBanner = document.getElementById('class-view-banner');
         var openCover = studentCardCover(cls.id);
@@ -266,9 +293,9 @@ async function loadClassDataFromAPI(force) {
     if (window.__prismDashSettle) await window.__prismDashSettle;
     if (!document.getElementById('class-view-overlay')) renderClasses();
     setTimeout(function () {
-      Promise.all(classesList.map(function(cls) {
+      prismRunPool(classesList, 2, function (cls) {
         return syncStudentClassContent(cls.id, { skipSubs: true, skipQuiz: true });
-      })).then(function () { renderStats(); }).catch(function () {});
+      }).then(function () { renderStats(); }).catch(function () {});
       loadStudentQuizzesOnce().catch(function () {});
     }, 1200);
     try { sessionStorage.setItem('prism_dash_at_' + STUDENT_ID, String(Date.now())); } catch (e1) {}
@@ -425,7 +452,7 @@ async function joinClass() {
     localStorage.setItem('prism_profile_'+cls.teacher_id, JSON.stringify({ name: data.teacher_name||cls.teacher_id, avatar: data.teacher_avatar||null }));
     // Update local joined map
     var joined = getJoinedClasses();
-    joined[cls.id] = { classId:cls.id, teacherId:cls.teacher_id, subject:cls.subject, color: cls.color || '', code: cls.code || '', joinedAt:new Date().toISOString(), has_cover: cls.has_cover == 1 || cls.has_cover === true || cls.has_cover === '1' };
+    joined[cls.id] = { classId:cls.id, teacherId:cls.teacher_id, subject:cls.subject, course_code: cls.course_code || '', color: cls.color || '', code: cls.code || '', joinedAt:new Date().toISOString(), has_cover: cls.has_cover == 1 || cls.has_cover === true || cls.has_cover === '1' };
     saveJoinedClasses(joined);
     document.getElementById('join-code-input').value = '';
     closeJoinClass();
@@ -530,7 +557,9 @@ function renderClasses() {
     else top.style.background = color;
     card.querySelector('.gc-card-title').textContent = entry.subject || 'Class';
     var bits = [];
+    var course = entry.course_code || (info && info.course_code) || '';
     var code = entry.code || (info && info.code) || '';
+    if (course) bits.push(course);
     if (code) bits.push(code);
     if (teacherName) bits.push(teacherName);
     card.querySelector('.gc-meta').textContent = bits.join(' · ');
@@ -634,7 +663,7 @@ function paintClassOverlay(classId, teacherId, subject, color) {
     '<div class="class-view-banner" id="class-view-banner" style="background:linear-gradient(135deg,' + color + ' 0%,' + shadeColor(color,-40) + ' 100%)">'
     + '<button type="button" class="class-view-back" onclick="closeClassView()" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>'
     + '<div class="class-view-banner-content">'
-    + '<div class="class-view-name">' + prismEscHtml(subject) + '</div>'
+    + '<div class="class-view-name">' + prismEscHtml(subject + (function () { var row = findJoinedClass(classId); var course = row && row.course_code ? row.course_code : ''; return course ? ' · ' + course : ''; })()) + '</div>'
     + '<div class="class-view-teacher" style="display:flex;align-items:center;gap:.5rem;opacity:.9;">' + buildTeacherChipInline(teacherId) + '</div>'
     + '</div>'
     + (code ? '<div class="class-view-code"> ' + prismEscHtml(code) + '</div>' : '')
@@ -683,11 +712,12 @@ async function openClassDetail(classId, teacherId, subject, color) {
     if (String(openNow) !== classId) history.pushState({ prismClass: classId }, '', 'index.html?class=' + encodeURIComponent(classId));
   } catch (histErr) { /* the class view still opens */ }
   var gen = ++__openClassGen;
-  try {
-    await syncStudentClassContent(classId, { paint: true });
-  } catch (e) { /* keep cached view */ }
-  if (gen !== __openClassGen) return;
-  refreshOpenClassPanel();
+  setTimeout(function () {
+    syncStudentClassContent(classId, { paint: true }).then(function () {
+      if (gen !== __openClassGen) return;
+      refreshOpenClassPanel();
+    }).catch(function () { /* keep the class that is already on screen */ });
+  }, 0);
 }
 
 /** Darken/lighten a #RRGGBB for banner gradient (second arg shifts each RGB channel by `amt`, negative = darker). */
@@ -744,6 +774,7 @@ var peopleCache = {};
 var peopleReq = 0;
 
 function peopleAvatarSrc(raw) {
+  if (typeof prismSafeAvatarUrl === 'function') return prismSafeAvatarUrl(raw);
   var s = String(raw || '').trim();
   if (!s) return '';
   if (/^data:image\//i.test(s)) return s;
@@ -798,9 +829,9 @@ function renderPeopleHtml(data) {
     if (byName) return byName;
     return String(a.id || '').localeCompare(String(b.id || ''));
   });
-  var html = '<div class="people-block"><h2>Teacher</h2><div class="people-row">'
+  var html = '<div class="people-block"><h2>Teacher</h2><div class="people-row"' + peoplePeekAttrs(teacher, 'teacher') + '>'
     + peopleAvatarHtml(teacher, 'teacher')
-    + '<div class="people-main"><div class="people-name"' + peoplePeekAttrs(teacher, 'teacher') + '>' + prismEscHtml(teacher.name || 'Teacher') + '</div>'
+    + '<div class="people-main"><div class="people-name">' + prismEscHtml(teacher.name || 'Teacher') + '</div>'
     + '<div class="people-meta">Teacher</div></div></div></div>';
   html += '<div class="people-block"><h2>Classmates</h2>';
   if (!students.length) {
@@ -808,9 +839,9 @@ function renderPeopleHtml(data) {
   } else {
     students.forEach(function (s) {
       var mine = String(s.id) === String(STUDENT_ID);
-      html += '<div class="people-row">'
+      html += '<div class="people-row"' + peoplePeekAttrs(s, 'student') + '>'
         + peopleAvatarHtml(s, 'student')
-        + '<div class="people-main"><div class="people-name"' + peoplePeekAttrs(s, 'student') + '>' + prismEscHtml(s.name || 'Student') + '</div>'
+        + '<div class="people-main"><div class="people-name">' + prismEscHtml(s.name || 'Student') + '</div>'
         + (s.section ? '<div class="people-meta">' + prismEscHtml(s.section) + '</div>' : '')
         + '</div>'
         + (mine ? '<span class="people-you">You</span>' : '')

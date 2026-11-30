@@ -93,7 +93,7 @@ function seedClassCaches(classId) {
     var mine = posts.filter(function (p) {
       return String(p.class_id || p.classId) === String(classId);
     });
-    if (mine.length) _postsCache = mine;
+    _postsCache = mine;
   } catch (e) {}
 }
 function storeClassWork(classId, mats, asgns) {
@@ -109,11 +109,15 @@ function storeClassWork(classId, mats, asgns) {
   } catch (e) { /* ignore */ }
 }
 
+var __classDataToken = 0;
+
 async function refreshClassData(classId) {
+  var token = ++__classDataToken;
   const workReady = Promise.all([
     PrismMaterials.get(classId),
     PrismAssignments.get(classId),
   ]).then(function (pair) {
+    if (token !== __classDataToken) return;
     storeClassWork(classId, pair[0], pair[1]);
     if (String(activeClassId) === String(classId) && typeof renderClasswork === 'function') renderClasswork();
   }).catch(function (e) { console.error('refreshClassData classwork:', e); });
@@ -121,9 +125,19 @@ async function refreshClassData(classId) {
     PrismPosts.get(classId),
     PrismClasses.getStudents(classId),
   ]).then(function (pair) {
+    if (token !== __classDataToken) return;
     var posts = pair[0] || [];
     var students = pair[1] || [];
-    _postsCache = _postsCache.filter(function (p) { return p.class_id !== classId && p.classId !== classId; }).concat(posts);
+    if (String(activeClassId) === String(classId)) {
+      _postsCache = posts.map(function (p) {
+        var copy = Object.assign({}, p);
+        copy.classId = p.class_id || p.classId;
+        copy.quizId = p.quiz_id || p.quizId;
+        copy.teacherId = p.teacher_id || p.teacherId;
+        copy.date = p.created_at || p.date || new Date().toISOString();
+        return copy;
+      });
+    }
     try {
       const allPosts = JSON.parse(localStorage.getItem('prism_teacher_posts') || '[]');
       const others = allPosts.filter(function (p) { return String(p.class_id) !== String(classId) && String(p.classId) !== String(classId); });
@@ -174,6 +188,7 @@ function persistTeacherClassesLocal() {
     subject: c.subject,
     color: c.color || '#7c3aed',
     code: c.code,
+    course_code: c.course_code || '',
     teacher_id: c.teacher_id || TEACHER_ID,
     student_count: parseInt(c.student_count, 10) || 0,
       has_cover: !!cover || flagged,
@@ -213,6 +228,57 @@ window.addEventListener('DOMContentLoaded', async () => {
   await initTeacherClassPage();
 });
 
+function switchTeacherClass(classId, fromPop) {
+  classId = String(classId || '');
+  if (!classId) return;
+  if (String(activeClassId) === classId) {
+    if (typeof markSidebarClassActive === 'function') markSidebarClassActive(classId);
+    return;
+  }
+  if (activeSub === 'records' && typeof flushSave === 'function') flushSave();
+  activeClassId = classId;
+  try { sessionStorage.setItem('prism_teacher_active_class_id', classId); } catch (e) {}
+  if (!fromPop) {
+    try {
+      history.pushState({ prismTeacherClass: classId }, '', 'teacher-class.html?class=' + encodeURIComponent(classId));
+    } catch (e2) { /* the class still changes */ }
+  }
+  workspaceBrowseSection = null;
+  recordsBrowseSection = null;
+  sheetStudentId = '';
+  if (typeof closeGradesForFilter === 'function') closeGradesForFilter();
+  seedClassCaches(classId);
+  var cls = CLASSES.find(function (c) { return String(c.id) === classId; });
+  if (!cls) {
+    try {
+      var cached = JSON.parse(localStorage.getItem('prism_classes_' + TEACHER_ID) || '[]');
+      cls = cached.filter(function (c) { return String(c.id) === classId; })[0];
+      if (cls) CLASSES.push(cls);
+    } catch (e3) { cls = null; }
+  }
+  var frame = document.getElementById('class-quiz-frame');
+  if (frame) {
+    frame.dataset.src = '';
+    frame.dataset.quizSync = '';
+  }
+  paintTeacherClassShell(cls || { id: classId, subject: 'Class', color: '#7c3aed', code: '' });
+  if (typeof markSidebarClassActive === 'function') markSidebarClassActive(classId);
+  refreshClassData(classId).then(function () {
+    if (String(activeClassId) !== classId) return;
+    renderWorkspacePage();
+    if (activeSub === 'records') renderRecordsBrowse();
+    if (activeSub === 'grades' && typeof QG_renderBrowse === 'function') QG_renderBrowse();
+  });
+}
+
+window.addEventListener('popstate', function () {
+  if (typeof switchTeacherClass !== 'function') return;
+  var id = '';
+  try { id = new URLSearchParams(window.location.search).get('class') || ''; } catch (e) { id = ''; }
+  if (!id || String(id) === String(activeClassId)) return;
+  switchTeacherClass(id, true);
+});
+
 function classAccentColor(raw) {
   const value = String(raw || '').trim();
   if (/^#[0-9a-fA-F]{6}$/.test(value)) return value;
@@ -241,6 +307,31 @@ function paintTeacherClassShell(cls) {
   const titleEl = document.getElementById('tc-subject-title');
   if (titleEl) {
     titleEl.textContent = typeof prismTeacherClassLabel === 'function' ? prismTeacherClassLabel(cls) : (cls.subject || '');
+  }
+  var courseEl = document.getElementById('tc-course-text');
+  if (courseEl) courseEl.textContent = cls.course_code || '';
+  var editBtn = document.getElementById('tc-edit-subject');
+  if (editBtn) {
+    editBtn.onclick = function () {
+      if (typeof prismOpenSubjectEditor !== 'function') return;
+      prismOpenSubjectEditor(cls, function (next) {
+        var previous = cls.code;
+        Object.assign(cls, next);
+        var row = CLASSES.filter(function (item) { return String(item.id) === String(cls.id); })[0];
+        if (row) Object.assign(row, next);
+        if (previous && previous !== cls.code) {
+          try {
+            var idx = getCodeIndex();
+            delete idx[previous];
+            if (cls.code) idx[cls.code] = { classId: cls.id, teacherId: TEACHER_ID, subject: cls.subject };
+            saveCodeIndex(idx);
+          } catch (e) { /* the saved class still updates */ }
+        }
+        persistTeacherClassesLocal();
+        paintTeacherClassShell(cls);
+        if (typeof initSidebar === 'function') initSidebar('home');
+      });
+    };
   }
   revealTeacherClass();
   ensureWorkspacePanel();
@@ -289,6 +380,7 @@ async function initTeacherClassPage() {
   if (typeof initSidebar === 'function') initSidebar('home');
   if (typeof markSidebarClassActive === 'function') markSidebarClassActive(activeClassId);
   await contentReady;
+  if (String(activeClassId) !== String(urlClass)) return;
   renderWorkspacePage();
   var openTab = params.get('tab');
   if (openTab === 'materials' || openTab === 'assignments') openTab = 'classwork';
@@ -338,6 +430,9 @@ function prismFormalCompare(a, b) {
   if (by) return by;
   return String((a && (a.id || a.student_id)) || '').localeCompare(String((b && (b.id || b.student_id)) || ''));
 }
+function classHasEnrolledStudents() {
+  return (getStudents(activeClassId) || []).length > 0;
+}
 function studentsInSection(sec) {
   return (getStudents(activeClassId) || []).filter(function (s) {
     return String(s.section || '').trim() === String(sec || '');
@@ -350,14 +445,14 @@ function classSectionsForBrowse() {
   if (hasBlank) sections = sections.concat(['']);
   return sections;
 }
-function paintSectionCards(host, onPick) {
+function paintSectionCards(host, onPick, emptyText) {
   if (!host) return;
   host.innerHTML = '';
   var cls = CLASSES.find(function (c) { return c.id === activeClassId; });
   var color = cls && /^#[0-9a-fA-F]{3,8}$/.test(String(cls.color || '')) ? cls.color : '#7c3aed';
   var sections = classSectionsForBrowse();
   if (!sections.length) {
-    host.innerHTML = '<div class="gc-empty">No students in this class yet.</div>';
+    host.innerHTML = '<div class="gc-empty">' + (emptyText || 'No students in this class yet.') + '</div>';
     return;
   }
   var grid = document.createElement('div');
@@ -433,22 +528,57 @@ function renderRecordsBrowse() {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'people-row roster-name';
-    var av = document.createElement('span');
-    av.className = 'people-av';
-    av.textContent = prismFormalName(s.name).charAt(0);
+    btn.appendChild(personAvatarNode(s));
     var main = document.createElement('div');
     main.className = 'people-main';
     var name = document.createElement('div');
     name.className = 'people-name';
     name.textContent = prismFormalName(s.name);
     main.appendChild(name);
-    btn.appendChild(av);
     btn.appendChild(main);
     btn.onclick = function () {
       sheetStudentId = s.id;
       renderRecordsBrowse();
     };
     browse.appendChild(btn);
+  });
+  fillRecordAvatars(browse, recordsBrowseSection);
+}
+var recordAvatarCache = {};
+var recordAvatarState = {};
+function personAvatarNode(person) {
+  var raw = (person && person.avatar) || recordAvatarCache[String(person && person.id)] || '';
+  var photo = typeof prismSafeAvatarUrl === 'function' ? prismSafeAvatarUrl(raw) : (typeof prismPeoplePhoto === 'function' ? prismPeoplePhoto(raw) : '');
+  if (photo) {
+    var img = document.createElement('img');
+    img.className = 'people-av';
+    img.alt = '';
+    img.src = photo;
+    return img;
+  }
+  var mark = document.createElement('span');
+  mark.className = 'people-av';
+  mark.textContent = prismFormalName(person && person.name).charAt(0).toUpperCase() || '?';
+  return mark;
+}
+function fillRecordAvatars(browse, section) {
+  var classId = String(activeClassId || '');
+  if (!classId || recordAvatarState[classId] === 'done') return;
+  if (typeof PrismClasses === 'undefined' || !PrismClasses.getStudents) return;
+  var stamp = classId + '|' + String(section);
+  browse.dataset.avatarStamp = stamp;
+  if (recordAvatarState[classId]) return;
+  recordAvatarState[classId] = 'loading';
+  PrismClasses.getStudents(classId, { avatars: true }).then(function (rows) {
+    (rows || []).forEach(function (student) {
+      if (student && student.id) recordAvatarCache[String(student.id)] = student.avatar || '';
+    });
+    recordAvatarState[classId] = 'done';
+    if (!browse.isConnected || browse.dataset.avatarStamp !== stamp) return;
+    if (String(recordsBrowseSection) !== String(section) || String(activeClassId) !== classId) return;
+    renderRecordsBrowse();
+  }).catch(function () {
+    recordAvatarState[classId] = '';
   });
 }
 function backToRecordStudents() {
@@ -658,7 +788,8 @@ function prismPeoplePhoto(raw) {
 function prismPeopleRow(person, role) {
   var row = document.createElement('div');
   row.className = 'people-row';
-  var photo = prismPeoplePhoto(person && person.avatar);
+  var raw = (person && person.avatar) || recordAvatarCache[String(person && person.id)] || '';
+  var photo = typeof prismSafeAvatarUrl === 'function' ? prismSafeAvatarUrl(raw) : prismPeoplePhoto(raw);
   if (photo) {
     var img = document.createElement('img');
     img.className = 'people-av';
@@ -677,20 +808,20 @@ function prismPeopleRow(person, role) {
   var title = document.createElement('div');
   title.className = 'people-name';
   title.textContent = (person && person.name) || (role === 'teacher' ? 'Teacher' : 'Student');
-  if (person && person.id && typeof prismBindPeoplePeek === 'function') {
-    prismBindPeoplePeek(title, {
-      id: person.id,
-      name: person.name || title.textContent,
-      role: role,
-      section: person.section || ''
-    });
-  }
   main.appendChild(title);
   var meta = document.createElement('div');
   meta.className = 'people-meta';
   meta.textContent = role === 'teacher' ? 'Teacher' : (person && person.section ? person.section : '');
   if (meta.textContent) main.appendChild(meta);
   row.appendChild(main);
+  if (person && person.id && typeof prismBindPeoplePeek === 'function') {
+    prismBindPeoplePeek(row, {
+      id: person.id,
+      name: person.name || title.textContent,
+      role: role,
+      section: person.section || ''
+    });
+  }
   return row;
 }
 
@@ -750,8 +881,31 @@ function renderClassPeople() {
   });
 }
 
+function showQuizEnrollmentNote(show) {
+  var body = document.getElementById('quiz-body');
+  var frame = document.getElementById('class-quiz-frame');
+  var note = document.getElementById('quiz-empty');
+  if (show && body && !note) {
+    note = document.createElement('div');
+    note.id = 'quiz-empty';
+    note.className = 'gc-empty';
+    note.textContent = 'No students enrolled yet.';
+    body.appendChild(note);
+  }
+  if (note) note.hidden = !show;
+  if (frame) frame.hidden = !!show;
+}
 function ensureClassQuizFrame() {
   var frame = document.getElementById('class-quiz-frame');
+  if (!classHasEnrolledStudents()) {
+    showQuizEnrollmentNote(true);
+    if (frame) {
+      frame.removeAttribute('src');
+      frame.dataset.src = '';
+    }
+    return;
+  }
+  showQuizEnrollmentNote(false);
   if (!frame || !activeClassId) return;
   var next = 'quizmaker.html?embed=1&v=13&class=' + encodeURIComponent(activeClassId);
   if (workspaceBrowseSection != null || !classSectionsForBrowse().length) {
@@ -1026,15 +1180,37 @@ function removeMatLinkRow(btn) {
   row.remove();
 }
 
-function matChip(name, removeCall) {
-  return '<span class="pf-chip" onclick="event.stopPropagation()">' + teacherEsc(name)
-    + '<button type="button" onclick="event.stopPropagation();' + removeCall + '" aria-label="Remove file">\u00d7</button></span>';
+function openLocalTeacherFile(file) {
+  if (!file) return;
+  var url = URL.createObjectURL(file);
+  if (typeof prismShowFilePreview === 'function') prismShowFilePreview(url, file.type || '', file.name || 'File');
+  else window.open(url, '_blank', 'noopener');
+}
+function openKeptMatFile(index) {
+  var file = _matKept[index];
+  if (file && file.path && typeof prismOpenMaterialUrl === 'function') prismOpenMaterialUrl(file.path, file.mime || '', file.name || 'File');
+}
+function openPickedMatFile(index) {
+  openLocalTeacherFile(_matFiles[index]);
+}
+function openKeptAsgnFile() {
+  if (_asgnKept && _asgnKept.path && typeof prismOpenMaterialUrl === 'function') prismOpenMaterialUrl(_asgnKept.path, _asgnKept.mime || '', _asgnKept.name || 'File');
+}
+function openPickedAsgnFile() {
+  openLocalTeacherFile(_asgnFile);
+}
+function matChip(name, removeCall, openCall) {
+  var label = openCall
+    ? '<button type="button" class="pf-chip-open" title="Open file" onclick="event.stopPropagation();' + openCall + '">' + teacherEsc(name) + '</button>'
+    : '<span>' + teacherEsc(name) + '</span>';
+  return '<span class="pf-chip" onclick="event.stopPropagation()">' + label
+    + '<button type="button" class="pf-chip-x" title="Remove file" aria-label="Remove file" onclick="event.stopPropagation();' + removeCall + '">\u00d7</button></span>';
 }
 function renderMatChosenFiles() {
   const chosen = document.getElementById('mat-file-chosen');
   if (!chosen) return;
-  var chips = _matKept.map(function (file, i) { return matChip(file.name || 'File', 'removeKeptMatFile(' + i + ')'); })
-    .concat(_matFiles.map(function (file, i) { return matChip(file.name, 'removeMatFile(' + i + ')'); }));
+  var chips = _matKept.map(function (file, i) { return matChip(file.name || 'File', 'removeKeptMatFile(' + i + ')', 'openKeptMatFile(' + i + ')'); })
+    .concat(_matFiles.map(function (file, i) { return matChip(file.name, 'removeMatFile(' + i + ')', 'openPickedMatFile(' + i + ')'); }));
   if (!chips.length) {
     chosen.style.display = 'none';
     chosen.innerHTML = '';
@@ -1102,6 +1278,11 @@ function bindDropZone(zoneId, inputId, onChosen) {
   zone.dataset.bound = '1';
   zone.addEventListener('dragover', function(e){ e.preventDefault(); zone.classList.add('is-drag'); });
   zone.addEventListener('dragleave', function(){ zone.classList.remove('is-drag'); });
+  zone.addEventListener('click', function (e) {
+    if (e.target.closest('button, input, a, .pf-chip, .gc-links, .work-gate')) return;
+    var picker = document.getElementById(inputId);
+    if (picker) picker.click();
+  });
   zone.addEventListener('drop', function(e){
     e.preventDefault(); zone.classList.remove('is-drag');
     const file = e.dataTransfer.files[0];
@@ -1130,12 +1311,12 @@ function renderAsgnChosen() {
   if (!chosen) return;
   if (_asgnFile) {
     chosen.style.display = 'flex';
-    chosen.innerHTML = matChip(_asgnFile.name, 'clearAsgnFile()');
+    chosen.innerHTML = matChip(_asgnFile.name, 'clearAsgnFile()', 'openPickedAsgnFile()');
     return;
   }
   if (_asgnKept && !_asgnDropKept) {
     chosen.style.display = 'flex';
-    chosen.innerHTML = matChip(_asgnKept.name || 'File', 'dropKeptAsgnFile()');
+    chosen.innerHTML = matChip(_asgnKept.name || 'File', 'dropKeptAsgnFile()', 'openKeptAsgnFile()');
     return;
   }
   chosen.style.display = 'none';
@@ -1290,6 +1471,10 @@ function paintAssignmentGate(it) {
   var people = [];
   try { people = getStudents(activeClassId) || []; } catch (e) { people = []; }
   host.hidden = false;
+  if (!people.length) {
+    host.innerHTML = '<div class="work-gate"><span class="work-gate-state">No students enrolled yet.</span></div>';
+    return;
+  }
   host.innerHTML = typeof prismTeacherGateControls === 'function' ? prismTeacherGateControls('assignment', it, people) : '';
 }
 function editMaterial(id) {
@@ -1308,6 +1493,10 @@ function editMaterial(id) {
   openClassworkComposer('material', true);
 }
 function editAssignment(id) {
+  if (!classHasEnrolledStudents()) {
+    openClassworkComposer('assignment');
+    return;
+  }
   var it = findClassworkItem('assignment', id);
   if (!it.id) return;
   editingAssignmentId = it.id;
@@ -1327,7 +1516,8 @@ function editAssignment(id) {
   _asgnDropKept = false;
   _asgnKept = (it.attach_file_path || it.attachFilePath) ? {
     name: it.attach_file_name || it.attachFileName || 'File',
-    path: it.attach_file_path || it.attachFilePath
+    path: it.attach_file_path || it.attachFilePath,
+    mime: it.attach_mime || it.attachMime || ''
   } : null;
   renderAsgnChosen();
   paintAssignmentGate(it);
@@ -1401,6 +1591,15 @@ function resetClassworkEdit() {
 function openClassworkComposer(kind, keepEdit) {
   var menu = document.getElementById('cw-menu');
   if (menu) menu.hidden = true;
+  if (kind === 'assignment' && !classHasEnrolledStudents()) {
+    var matBox = document.getElementById('cw-composer-material');
+    var asgnBox = document.getElementById('cw-composer-assignment');
+    if (matBox) matBox.hidden = true;
+    if (asgnBox) asgnBox.hidden = true;
+    var list = document.getElementById('classwork-list');
+    if (list) list.innerHTML = '<div class="gc-empty">No students enrolled yet.</div>';
+    return;
+  }
   if (!keepEdit) {
     resetClassworkEdit();
     resetMatComposer();
@@ -1455,8 +1654,11 @@ function renderClasswork() {
     if (!q) return true;
     return String(title || '').toLowerCase().indexOf(q) !== -1;
   }
+  var enrolled = classHasEnrolledStudents();
   var mats = ((getMaterials()[activeClassId]) || []).filter(itemMatchesWorkspaceSectionFilter).filter(function (it) { return named(it.title); });
-  var asgns = ((getAssignments()[activeClassId]) || []).filter(itemMatchesWorkspaceSectionFilter).filter(function (it) { return named(it.title); });
+  var asgns = enrolled
+    ? ((getAssignments()[activeClassId]) || []).filter(itemMatchesWorkspaceSectionFilter).filter(function (it) { return named(it.title); })
+    : [];
   if (filter === 'material') asgns = [];
   else if (filter === 'assignment') mats = [];
   else if (filter === 'written' || filter === 'project' || filter === 'lab' || filter === 'oral') {
@@ -1516,6 +1718,10 @@ function renderClasswork() {
     var rows = asgns.filter(function (it) { return (it.type || 'written') === type; });
     if (rows.length) groups.push(classworkTopic(typeNames[type], rows.map(asgnRow).join('')));
   });
+  if (!enrolled && filter !== 'material' && (filter !== 'all' || !mats.length)) {
+    list.innerHTML = '<div class="gc-empty">No students enrolled yet.</div>';
+    return;
+  }
   var empty = (filter === 'all' && !q)
     ? 'No classwork yet. Use the plus button to add a material or an assignment.'
     : 'Nothing matches this filter.';
@@ -1619,6 +1825,10 @@ async function deleteMaterial(id){
 
 /* ═══════════════════════════ ASSIGNMENTS ═══════════════════════════ */
 async function addAssignment(){
+  if (!classHasEnrolledStudents()) {
+    openClassworkComposer('assignment');
+    return;
+  }
   const title=document.getElementById('asgn-title').value.trim();
   if(!title){alert('Title is required.');return;}
   const due=document.getElementById('asgn-due').value;

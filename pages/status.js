@@ -356,7 +356,6 @@ function statusHead(data) {
     '<div><label>Name</label><div class="paper-value">' + statusEsc(data.name || '—') + '</div></div>' +
     '<div><label>Grade &amp; Section</label><div class="paper-value">' + statusEsc(data.section || '—') + '</div></div>' +
     '<div><label>Subject</label><div class="paper-value">' + statusEsc(data.subject || '—') + '</div></div>' +
-    '<div><label>Tracker</label><div class="paper-value">' + statusEsc(data.tracker || '—') + '</div></div>' +
     '</div>';
 }
 

@@ -214,7 +214,9 @@ function updateQuizScopeBanner() {
 async function onClassChange(id) {
   activeClassId = id;
   window.__qmPeople = [];
-  window.__qmPeopleLoading = false;
+  window.__qmPeopleReady = false;
+  window.__qmPeopleClass = '';
+  window.__qmPeopleLoading = null;
   try { sessionStorage.setItem('prism_teacher_active_class_id', id); } catch (e) {}
   CLASSES = getClasses();
   qmLoadTargetSection(id);
@@ -222,7 +224,7 @@ async function onClassChange(id) {
   await syncQuizzesFromApiForClass(id);
   updateQuizScopeBanner();
   renderQmSectionPills();
-  renderSavedQuizzes();
+  qmEnsurePeople().then(function () { renderSavedQuizzes(); });
 }
 
 function qmLetter(i){ return String.fromCharCode(65 + i); }
@@ -885,6 +887,7 @@ async function publishQuiz(){
   var realCount = d.questions.filter(function(q){ return q.type!=='part'; }).length;
   if(!realCount){showQMsg('Add at least one question.','err');return;}
   if(!activeClassId){showQMsg('Select a class first.','err');return;}
+  if(window.__qmPeopleReady && !(window.__qmPeople||[]).length){showQMsg('No students enrolled yet.','err');return;}
   if(questions.some(function(q){ return q._uploading; })){showQMsg('Wait for the image to finish uploading.','err');return;}
   var problem='';
   var qn = 0;
@@ -978,9 +981,47 @@ function syncQuizButtons(){
   }
 }
 function syncDraftButton(){ syncQuizButtons(); }
+function qmApplyEnrollmentGate() {
+  var layout = document.querySelector('.qm-layout');
+  var note = document.getElementById('qm-enroll-empty');
+  var empty = !!(activeClassId && window.__qmPeopleReady && window.__qmPeopleClass === String(activeClassId) && !(window.__qmPeople || []).length);
+  if (empty && layout && !note) {
+    note = document.createElement('div');
+    note.id = 'qm-enroll-empty';
+    note.className = 'gc-empty';
+    note.textContent = 'No students enrolled yet.';
+    layout.parentNode.insertBefore(note, layout);
+  }
+  if (note) note.hidden = !empty;
+  if (layout) layout.hidden = empty;
+}
+function qmEnsurePeople() {
+  if (!activeClassId || typeof PrismClasses === 'undefined' || !PrismClasses.getStudents) return Promise.resolve([]);
+  if (window.__qmPeopleReady && window.__qmPeopleClass === String(activeClassId)) return Promise.resolve(window.__qmPeople || []);
+  if (window.__qmPeopleLoading) return window.__qmPeopleLoading;
+  var classId = String(activeClassId);
+  window.__qmPeopleLoading = PrismClasses.getStudents(classId).then(function (rows) {
+    if (String(activeClassId) !== classId) return window.__qmPeople || [];
+    window.__qmPeople = rows || [];
+    window.__qmPeopleClass = classId;
+    window.__qmPeopleReady = true;
+    window.__qmPeopleLoading = null;
+    qmApplyEnrollmentGate();
+    return window.__qmPeople;
+  }).catch(function () {
+    window.__qmPeopleLoading = null;
+    return window.__qmPeople || [];
+  });
+  return window.__qmPeopleLoading;
+}
 function paintQuizGate(quiz){
   var host=document.getElementById('qm-gate');
   if(!host) return;
+  if (window.__qmPeopleReady && !(window.__qmPeople || []).length) {
+    host.hidden = false;
+    host.innerHTML = '<div class="work-gate"><span class="work-gate-state">No students enrolled yet.</span></div>';
+    return;
+  }
   if(!quiz || !quiz.published || typeof prismTeacherGateControls!=='function'){
     host.hidden=true;
     host.innerHTML='';
@@ -1108,15 +1149,7 @@ function renderSavedQuizzes(){
     list.innerHTML='<p style="font-size:.82rem;color:#9ca3af;text-align:center;padding:.5rem 0;">No quiz matches this filter. Choose <strong>All quizzes</strong> above.</p>';
     return;
   }
-  var qmPeople = window.__qmPeople || [];
-  if (!qmPeople.length && activeClassId && !window.__qmPeopleLoading && typeof PrismClasses !== 'undefined') {
-    window.__qmPeopleLoading = true;
-    PrismClasses.getStudents(activeClassId).then(function (rows) {
-      window.__qmPeople = rows || [];
-      window.__qmPeopleLoading = false;
-      renderSavedQuizzes();
-    }).catch(function () { window.__qmPeopleLoading = false; });
-  }
+  if (activeClassId && !window.__qmPeopleReady) qmEnsurePeople().then(function () { renderSavedQuizzes(); });
   list.innerHTML=displayQuizzes.slice().reverse().map(q=>{
     var secLab = (q.target_section && String(q.target_section).trim()) ? ' · <span style="color:#059669;font-weight:700;">'+String(q.target_section).trim()+'</span>' : '';
     var closedLab = (q.closed != null && String(q.closed) !== '' && String(q.closed) !== '0') ? ' · <span style="color:#991b1b;font-weight:700;">Closed</span>' : '';

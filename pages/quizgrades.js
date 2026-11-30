@@ -24,10 +24,17 @@ function QG_kindLabel(id) {
   return kind ? kind.label : 'work';
 }
 
+var QG_sectionCatalog = { classId: '', items: null, pending: null };
+
+function QG_clearSectionCatalog() {
+  QG_sectionCatalog = { classId: '', items: null, pending: null };
+}
+
 function closeGradesForFilter() {
   QG_section = null;
   QG_type = '';
   QG_openStudent = '';
+  QG_clearSectionCatalog();
   var work = document.getElementById('grades-work');
   var browse = document.getElementById('grades-browse');
   if (work) work.hidden = true;
@@ -47,72 +54,133 @@ function QG_renderBrowse() {
         QG_section = sec;
         QG_type = '';
         QG_renderBrowse();
-      });
+      }, 'No students enrolled yet.');
     }
     return;
   }
   browse.innerHTML = '';
-  browse.appendChild(QG_backButton(QG_type ? 'Types' : 'Sections', function () {
-    if (QG_type) QG_type = '';
-    else QG_section = null;
+  browse.appendChild(QG_backButton('Sections', function () {
+    QG_section = null;
+    QG_type = '';
     QG_renderBrowse();
   }));
   var title = document.createElement('h2');
   title.className = 'browse-title';
   title.textContent = QG_section || 'No section';
   browse.appendChild(title);
-  if (!QG_type) {
-    var picks = document.createElement('div');
-    picks.className = 'type-picks';
-    QG_kinds.forEach(function (kind) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = kind.label;
-      btn.onclick = function () {
-        QG_type = kind.id;
-        QG_renderBrowse();
-      };
-      picks.appendChild(btn);
-    });
-    browse.appendChild(picks);
+  if (typeof studentsInSection === 'function' && !studentsInSection(QG_section).length) {
+    var empty = document.createElement('div');
+    empty.className = 'gc-empty';
+    empty.textContent = 'No students enrolled yet.';
+    browse.appendChild(empty);
     return;
   }
+  var picks = document.createElement('div');
+  picks.className = 'type-picks';
+  QG_kinds.forEach(function (kind) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = kind.label;
+    if (QG_type === kind.id) btn.className = 'is-on';
+    btn.onclick = function () {
+      QG_type = QG_type === kind.id ? '' : kind.id;
+      QG_renderBrowse();
+    };
+    picks.appendChild(btn);
+  });
+  browse.appendChild(picks);
   QG_listActivities(browse);
 }
 
+function QG_publishedQuiz(quiz) {
+  return String(quiz && quiz.published) === '1' || quiz.published === 1 || quiz.published === true;
+}
+
+async function QG_sectionItems() {
+  var classId = String(typeof activeClassId === 'undefined' ? '' : activeClassId);
+  if (QG_sectionCatalog.classId === classId && QG_sectionCatalog.items) return QG_sectionCatalog.items;
+  if (QG_sectionCatalog.classId === classId && QG_sectionCatalog.pending) return QG_sectionCatalog.pending;
+  QG_sectionCatalog.classId = classId;
+  QG_sectionCatalog.items = null;
+  QG_sectionCatalog.pending = Promise.all([
+    (typeof PrismQuizzes !== 'undefined' && PrismQuizzes.get) ? PrismQuizzes.get(classId, { brief: true }) : Promise.resolve([]),
+    (typeof PrismAssignments !== 'undefined' && PrismAssignments.get) ? PrismAssignments.get(classId) : Promise.resolve([])
+  ]).then(function (pair) {
+    var quizzes = (pair[0] || []).filter(QG_publishedQuiz).map(function (quiz) {
+      return {
+        id: quiz.id,
+        title: quiz.title,
+        kind: QG_quizKind(quiz),
+        instructions: quiz.instructions || quiz.description || '',
+        created_at: quiz.created_at,
+        updated_at: quiz.updated_at,
+        target_section: quiz.target_section
+      };
+    });
+    var assignments = (pair[1] || []).map(function (item) {
+      return {
+        id: item.id,
+        title: item.title,
+        kind: item.type || 'written',
+        instructions: item.instructions || item.description || '',
+        created_at: item.created_at,
+        updated_at: item.updated_at,
+        target_section: item.target_section
+      };
+    });
+    var order = {};
+    QG_kinds.forEach(function (kind, index) { order[kind.id] = index; });
+    var items = quizzes.concat(assignments);
+    items.sort(function (a, b) {
+      var byKind = (order[a.kind] || 0) - (order[b.kind] || 0);
+      if (byKind) return byKind;
+      return String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' });
+    });
+    QG_sectionCatalog.items = items;
+    QG_sectionCatalog.pending = null;
+    return items;
+  }).catch(function (err) {
+    QG_sectionCatalog.pending = null;
+    throw err;
+  });
+  return QG_sectionCatalog.pending;
+}
+
 async function QG_listActivities(browse) {
-  var stamp = String(QG_section) + '|' + QG_type;
+  var stamp = String(QG_section) + '|' + QG_type + '|' + (typeof activeClassId === 'undefined' ? '' : activeClassId);
   browse.dataset.gradeStamp = stamp;
-  var catEl = document.getElementById('grade-category');
-  if (catEl) catEl.value = QG_isAssignmentType(QG_type) ? 'assignment' : QG_type;
   var host = document.createElement('div');
   host.className = 'activity-picks';
   host.innerHTML = '<div class="prism-wait prism-wait-only" role="status" aria-label="Please wait"></div>';
   browse.appendChild(host);
-  try { await QG_open({ listOnly: true }); } catch (e) {
+  var items = [];
+  try { items = await QG_sectionItems(); } catch (e) {
     if (browse.dataset.gradeStamp !== stamp) return;
     host.innerHTML = '<p class="gc-empty">Could not load this list. Try again.</p>';
     return;
   }
   if (browse.dataset.gradeStamp !== stamp) return;
-  var rows = QG_isAssignmentType(QG_type) ? (QG_assignments || []) : (QG_quizzes || []);
-  if (QG_isAssignmentType(QG_type)) {
-    rows = rows.filter(function (item) { return (item.type || 'written') === QG_type; });
-  }
-  rows = rows.filter(function (item) {
+  var rows = (items || []).filter(function (item) {
     var aimed = String(item.target_section || '').trim();
-    if (!aimed) return true;
-    return aimed === String(QG_section || '');
+    if (aimed && aimed !== String(QG_section || '')) return false;
+    if (QG_type && item.kind !== QG_type) return false;
+    return true;
   });
   host.innerHTML = '';
   if (!rows.length) {
-    host.innerHTML = '<p class="gc-empty">No ' + QG_kindLabel(QG_type).toLowerCase() + ' in this section yet.</p>';
+    host.innerHTML = '<p class="gc-empty">' + (QG_type ? ('No ' + QG_kindLabel(QG_type).toLowerCase() + ' in this section yet.') : 'No work in this section yet.') + '</p>';
     return;
   }
   rows.forEach(function (item) {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'activity-card';
+    if (!QG_type) {
+      var kind = document.createElement('span');
+      kind.className = 'activity-kind';
+      kind.textContent = QG_kindLabel(item.kind);
+      btn.appendChild(kind);
+    }
     var title = document.createElement('strong');
     title.textContent = item.title || 'Untitled';
     btn.appendChild(title);
@@ -130,7 +198,14 @@ async function QG_listActivities(browse) {
       when.textContent = meta;
       btn.appendChild(when);
     }
-    btn.onclick = function () { QG_openActivity(item.id); };
+    btn.onclick = function () {
+      QG_type = item.kind;
+      var catEl = document.getElementById('grade-category');
+      if (catEl) catEl.value = QG_isAssignmentType(item.kind) ? 'assignment' : item.kind;
+      QG_open({ listOnly: true }).then(function () { QG_openActivity(item.id); }).catch(function () {
+        host.insertAdjacentHTML('afterbegin', '<p class="gc-empty">Could not open that item. Try again.</p>');
+      });
+    };
     host.appendChild(btn);
   });
 }
@@ -203,28 +278,13 @@ function QG_back() {
   if (detail) detail.innerHTML = '';
   QG_renderBrowse();
 }
-function QG_stepStudent(dir) {
-  var people = QG_people();
-  var idx = -1;
-  for (var i = 0; i < people.length; i++) {
-    if (String(people[i].id) === String(QG_openStudent)) { idx = i; break; }
-  }
-  var next = idx + dir;
-  if (next < 0 || next >= people.length) return;
-  QG_showStudent(people[next].id);
-}
-function QG_studentNav(name) {
-  var people = QG_people();
-  var idx = -1;
-  for (var i = 0; i < people.length; i++) {
-    if (String(people[i].id) === String(QG_openStudent)) { idx = i; break; }
-  }
-  var prevOff = idx <= 0 ? ' disabled' : '';
-  var nextOff = idx < 0 || idx >= people.length - 1 ? ' disabled' : '';
-  var chev = function (path) {
-    return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>';
-  };
-  return '<div class="sheet-bar qg-student-nav"><button type="button" class="sheet-nav"' + prevOff + ' onclick="QG_stepStudent(-1)" aria-label="Previous student">' + chev('M15 6l-6 6 6 6') + '</button><h3>' + name + '</h3><button type="button" class="sheet-nav"' + nextOff + ' onclick="QG_stepStudent(1)" aria-label="Next student">' + chev('M9 6l6 6-6 6') + '</button></div>';
+function QG_studentPicker() {
+  var options = QG_people().map(function (person) {
+    var name = typeof prismFormalName === 'function' ? prismFormalName(person.name) : (person.name || person.id);
+    var selected = String(person.id) === String(QG_openStudent) ? ' selected' : '';
+    return '<option value="' + QG_esc(person.id) + '"' + selected + '>' + QG_esc(name) + '</option>';
+  }).join('');
+  return '<div class="sheet-bar qg-student-nav"><label>Student<select id="qg-student-pick" onchange="QG_showStudent(this.value)">' + options + '</select></label></div>';
 }
 var QG_presetUsed = false;
 
@@ -681,7 +741,7 @@ function QG_showStudent(studentId) {
   if (!quiz || !person || !detail) return;
   QG_openStudent = studentId;
   if (!row) {
-    detail.innerHTML = '<div class="qg-detail-head">' + QG_studentNav(QG_esc(typeof prismFormalName === 'function' ? prismFormalName(person.name) : person.name)) + '</div>'
+    detail.innerHTML = '<div class="qg-detail-head">' + QG_studentPicker() + '</div>'
       + QG_leaveHtml(studentId)
       + '<p class="qg-empty">No submission yet.</p>';
     QG_markOpenStudent();
@@ -706,7 +766,7 @@ function QG_showStudent(studentId) {
       + '<label>Points <input type="number" min="0" max="' + auto.max + '" data-qg-i="' + i + '" value="' + awarded + '"> / ' + auto.max + '</label>'
       + '</article>';
   }).join('');
-  detail.innerHTML = '<div class="qg-detail-head">' + QG_studentNav(QG_esc(typeof prismFormalName === 'function' ? prismFormalName(row.student_name || person.name) : (row.student_name || person.name))) + '<button type="button" class="t-btn" id="qg-save">Save scores</button></div>'
+  detail.innerHTML = '<div class="qg-detail-head">' + QG_studentPicker() + '<button type="button" class="t-btn" id="qg-save">Save scores</button></div>'
     + QG_leaveHtml(studentId)
     + (blocks || '<p class="qg-empty">This quiz has no questions to review.</p>')
     + '<p class="qg-note" id="qg-note"></p>';
@@ -729,7 +789,7 @@ function QG_showAssignment(studentId) {
   if (!assignment || !person || !detail) return;
   QG_openStudent = studentId;
   if (!row) {
-    detail.innerHTML = '<div class="qg-detail-head">' + QG_studentNav(QG_esc(typeof prismFormalName === 'function' ? prismFormalName(person.name) : person.name)) + '</div><p class="qg-empty">No submission yet.</p>';
+    detail.innerHTML = '<div class="qg-detail-head">' + QG_studentPicker() + '</div><p class="qg-empty">No submission yet.</p>';
     QG_markOpenStudent();
     return;
   }
@@ -758,7 +818,7 @@ function QG_showAssignment(studentId) {
   } else if (row.file_name) {
     bits += '<p>File: ' + QG_esc(row.file_name) + '</p>';
   }
-  detail.innerHTML = '<div class="qg-detail-head">' + QG_studentNav(QG_esc(typeof prismFormalName === 'function' ? prismFormalName(row.student_name || person.name) : (row.student_name || person.name))) + '<button type="button" class="t-btn" id="qg-save">Save score</button></div>'
+  detail.innerHTML = '<div class="qg-detail-head">' + QG_studentPicker() + '<button type="button" class="t-btn" id="qg-save">Save score</button></div>'
     + (bits || '<p class="qg-note">No note or file was attached.</p>')
     + '<label>Points <input type="number" min="0"' + (total ? ' max="' + total + '"' : '') + ' id="qg-asgn-score" value="' + (QG_hasScore(row) ? QG_esc(row.score) : '') + '">' + (total ? ' / ' + total : '') + '</label>'
     + '<p class="qg-note" id="qg-note"></p>';

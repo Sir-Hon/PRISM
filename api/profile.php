@@ -113,7 +113,7 @@ if ($action === 'peek') {
     if (!$self && !$admin && !prism_shares_class_with($db, (string) $user['id'], $uid)) {
         fail('Forbidden', 403);
     }
-    $stmt = $db->prepare('SELECT id, name, role, section, bio FROM users WHERE id = ?');
+    $stmt = $db->prepare('SELECT id, name, role, section, bio, member_since, avatar FROM users WHERE id = ?');
     $stmt->execute([$uid]);
     $row = $stmt->fetch();
     if (!$row) fail('Not found', 404);
@@ -130,10 +130,10 @@ if ($action === 'peek') {
         }
     }
     $bio = trim((string) ($row['bio'] ?? ''));
-    if (function_exists('mb_strlen') && mb_strlen($bio) > 280) {
-        $bio = mb_substr($bio, 0, 277) . '...';
-    } elseif (strlen($bio) > 280) {
-        $bio = substr($bio, 0, 277) . '...';
+    if (function_exists('mb_strlen') && mb_strlen($bio) > 4000) {
+        $bio = mb_substr($bio, 0, 3997) . '...';
+    } elseif (strlen($bio) > 4000) {
+        $bio = substr($bio, 0, 3997) . '...';
     }
     ok(['card' => [
         'id' => (string) $row['id'],
@@ -141,6 +141,8 @@ if ($action === 'peek') {
         'role' => (string) ($row['role'] ?? ''),
         'section' => (string) ($row['section'] ?? ''),
         'bio' => $bio,
+        'since' => (string) ($row['member_since'] ?? ''),
+        'avatar' => is_string($row['avatar'] ?? null) ? $row['avatar'] : '',
         'banner' => $banner,
     ]]);
 }
