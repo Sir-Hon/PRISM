@@ -921,7 +921,7 @@ if ($method === 'POST' && $action === 'grade_submission') {
     if ($asgnId === '' || $studentId === '') fail('Choose a submission');
     if (!is_numeric($b['score'] ?? null)) fail('Enter the points');
     $chk = $db->prepare(
-        'SELECT a.points FROM assignments a JOIN classes c ON a.class_id = c.id WHERE a.id = ? AND c.teacher_id = ?'
+        'SELECT a.points, a.title, a.class_id FROM assignments a JOIN classes c ON a.class_id = c.id WHERE a.id = ? AND c.teacher_id = ?'
     );
     $chk->execute([$asgnId, $user['id']]);
     $assignment = $chk->fetch();
@@ -938,6 +938,8 @@ if ($method === 'POST' && $action === 'grade_submission') {
         $exists->execute([$asgnId, $studentId]);
         if (!$exists->fetch()) fail('That student has not submitted this assignment', 404);
     }
+    $scoreLabel = (string) $score . ($max > 0 ? ('/' . $max) : '');
+    prism_work_notice($db, (string) ($assignment['class_id'] ?? ''), $studentId, 'graded', $asgnId, (string) ($assignment['title'] ?? 'Assignment'), 0, 'student', $scoreLabel);
     ok(['score' => $score]);
 }
 
@@ -990,9 +992,18 @@ if ($method === 'POST' && $action === 'unsubmit') {
     if (prism_work_locked_for_student($db, $asgnClassRow, $user)) {
         fail('The deadline has passed, so this work can no longer be unsubmitted.', 403);
     }
+    $title = '';
+    try {
+        $titleStmt = $db->prepare('SELECT title FROM assignments WHERE id = ?');
+        $titleStmt->execute([$asgn_id]);
+        $title = (string) ($titleStmt->fetchColumn() ?: '');
+    } catch (Throwable $e) {
+        $title = '';
+    }
     $del = $db->prepare('DELETE FROM submissions WHERE assignment_id = ? AND student_id = ? AND class_id = ?');
     $del->execute([$asgn_id, $user['id'], $class_id]);
     if ($del->rowCount() < 1) fail('Nothing to unsubmit', 404);
+    prism_work_notice($db, $class_id, (string) $user['id'], 'unsubmit', $asgn_id, $title, 0);
     ok(['ok' => true]);
 }
 
@@ -1244,19 +1255,29 @@ if ($action === 'submit') {
         }
     }
 
+    $scoreReset = prism_submission_score_ready($db) ? ', score=NULL' : '';
     if ($hasJson && $hasLink) {
         $db->prepare(
             'INSERT INTO submissions (assignment_id, student_id, class_id, note, link_url, file_name, file_data, file_path, mime_type, attachments_json)
              VALUES (?,?,?,?,?,?,?,?,?,?)
-             ON DUPLICATE KEY UPDATE note=VALUES(note), link_url=VALUES(link_url), file_name=VALUES(file_name), file_data=VALUES(file_data), file_path=VALUES(file_path), mime_type=VALUES(mime_type), attachments_json=VALUES(attachments_json), submitted_at=NOW()'
+             ON DUPLICATE KEY UPDATE note=VALUES(note), link_url=VALUES(link_url), file_name=VALUES(file_name), file_data=VALUES(file_data), file_path=VALUES(file_path), mime_type=VALUES(mime_type), attachments_json=VALUES(attachments_json), submitted_at=NOW()' . $scoreReset
         )->execute([$asgn_id, $user['id'], $class_id, $note, $link_url, $file_name, $file_data, $file_path, $mime, $attachments_json]);
     } else {
         $db->prepare(
             'INSERT INTO submissions (assignment_id, student_id, class_id, note, file_name, file_data, file_path, mime_type)
              VALUES (?,?,?,?,?,?,?,?)
-             ON DUPLICATE KEY UPDATE note=VALUES(note), file_name=VALUES(file_name), file_data=VALUES(file_data), file_path=VALUES(file_path), mime_type=VALUES(mime_type), submitted_at=NOW()'
+             ON DUPLICATE KEY UPDATE note=VALUES(note), file_name=VALUES(file_name), file_data=VALUES(file_data), file_path=VALUES(file_path), mime_type=VALUES(mime_type), submitted_at=NOW()' . $scoreReset
         )->execute([$asgn_id, $user['id'], $class_id, $note, $file_name, $file_data, $file_path, $mime]);
     }
+    $turnedInTitle = '';
+    try {
+        $titleStmt = $db->prepare('SELECT title FROM assignments WHERE id = ?');
+        $titleStmt->execute([$asgn_id]);
+        $turnedInTitle = (string) ($titleStmt->fetchColumn() ?: '');
+    } catch (Throwable $e) {
+        $turnedInTitle = '';
+    }
+    prism_work_notice($db, (string) $class_id, (string) $user['id'], 'assignment', (string) $asgn_id, $turnedInTitle, 1);
     ok(['file_path' => $file_path, 'attachments' => $attachments]);
     } catch (Throwable $e) {
         error_log('content.php submit: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
@@ -1319,6 +1340,103 @@ if ($action === 'save_record') {
 
 if ($method === 'POST' && $action === 'work_gate') {
     prism_apply_work_gate($db, $user, 'assignments');
+}
+
+if ($action === 'teacher_notices') {
+    $role = (string) ($user['role'] ?? '');
+    if ($role !== 'teacher' && $role !== 'student') fail('Forbidden', 403);
+    if (!prism_ensure_work_notices($db)) ok(['notices' => []]);
+    if ($role === 'student') {
+        if (!prism_table_has_column($db, 'work_notices', 'audience')) ok(['notices' => []]);
+        $mine = $db->prepare(
+            'SELECT id, class_id, kind, ref_id, title, subject, detail, created_at, seen
+             FROM work_notices
+             WHERE student_id = ? AND audience = \'student\' AND seen = 0
+             ORDER BY created_at DESC LIMIT 40'
+        );
+        $mine->execute([$user['id']]);
+        $notices = [];
+        foreach ($mine->fetchAll() as $row) {
+            $notices[] = [
+                'id' => (int) $row['id'],
+                'class_id' => (string) $row['class_id'],
+                'kind' => (string) $row['kind'],
+                'ref_id' => (string) $row['ref_id'],
+                'title' => (string) $row['title'],
+                'subject' => (string) $row['subject'],
+                'detail' => (string) ($row['detail'] ?? ''),
+                'created_at' => (string) $row['created_at'],
+                'seen' => 0,
+            ];
+        }
+        ok(['notices' => $notices]);
+    }
+    $scoreCol = prism_table_has_column($db, 'submissions', 'score');
+    $itemCol = prism_table_has_column($db, 'quiz_scores', 'item_scores');
+    $sql = 'SELECT n.id, n.class_id, n.student_id, n.kind, n.ref_id, n.title, n.student_name, n.subject, n.needs_grade, n.created_at, n.seen'
+        . ($scoreCol ? ', s.score AS asgn_score, s.student_id AS asgn_student' : ', NULL AS asgn_score, s.student_id AS asgn_student')
+        . ($itemCol ? ', q.item_scores, q.student_id AS quiz_student' : ', NULL AS item_scores, q.student_id AS quiz_student')
+        . ' FROM work_notices n'
+        . ' LEFT JOIN submissions s ON n.kind = \'assignment\' AND s.assignment_id = n.ref_id AND s.student_id = n.student_id'
+        . ' LEFT JOIN quiz_scores q ON n.kind = \'quiz\' AND q.quiz_id = n.ref_id AND q.student_id = n.student_id'
+        . ' WHERE n.teacher_id = ? ORDER BY n.created_at DESC LIMIT 80';
+    try {
+        $stmt = $db->prepare($sql);
+        $stmt->execute([$user['id']]);
+        $rows = $stmt->fetchAll();
+    } catch (Throwable $e) {
+        error_log('PRISM teacher notices: ' . $e->getMessage());
+        ok(['notices' => []]);
+    }
+    $notices = [];
+    foreach ($rows as $row) {
+        $kind = (string) ($row['kind'] ?? '');
+        $seen = (string) ($row['seen'] ?? '0') === '1';
+        if (isset($row['audience']) && (string) $row['audience'] === 'student') continue;
+        if ($kind === 'assignment') {
+            if (empty($row['asgn_student'])) continue;
+            if ($scoreCol && $row['asgn_score'] !== null && $row['asgn_score'] !== '') continue;
+        } elseif ($kind === 'quiz') {
+            if (empty($row['quiz_student'])) continue;
+            $reviewed = $itemCol && $row['item_scores'] !== null && trim((string) $row['item_scores']) !== '';
+            $needs = (string) ($row['needs_grade'] ?? '1') === '1';
+            if ($reviewed) continue;
+            if (!$needs && $seen) continue;
+        } elseif ($kind === 'unsubmit') {
+            if ($seen) continue;
+        } else {
+            continue;
+        }
+        $notices[] = [
+            'id' => (int) $row['id'],
+            'class_id' => (string) $row['class_id'],
+            'kind' => $kind,
+            'ref_id' => (string) $row['ref_id'],
+            'title' => (string) $row['title'],
+            'student_name' => (string) $row['student_name'],
+            'subject' => (string) $row['subject'],
+            'created_at' => (string) $row['created_at'],
+            'seen' => $seen ? 1 : 0,
+        ];
+        if (count($notices) >= 40) break;
+    }
+    ok(['notices' => $notices]);
+}
+
+if ($method === 'POST' && $action === 'seen_teacher_notices') {
+    $role = (string) ($user['role'] ?? '');
+    if ($role !== 'teacher' && $role !== 'student') fail('Forbidden', 403);
+    if (prism_ensure_work_notices($db)) {
+        if ($role === 'student') {
+            $db->prepare('UPDATE work_notices SET seen = 1 WHERE student_id = ? AND audience = \'student\' AND seen = 0')->execute([$user['id']]);
+        } else {
+            $seenSql = prism_table_has_column($db, 'work_notices', 'audience')
+                ? 'UPDATE work_notices SET seen = 1 WHERE teacher_id = ? AND seen = 0 AND audience <> \'student\''
+                : 'UPDATE work_notices SET seen = 1 WHERE teacher_id = ? AND seen = 0';
+            $db->prepare($seenSql)->execute([$user['id']]);
+        }
+    }
+    ok(['ok' => true]);
 }
 
 fail('Unknown action');

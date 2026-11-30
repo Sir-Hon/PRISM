@@ -838,6 +838,120 @@ function prism_work_locked_for_student(PDO $db, array $row, array $user): bool {
     return true;
 }
 
+function prism_ensure_work_notices(PDO $db): bool {
+    static $ready = null;
+    if ($ready !== null) {
+        return $ready;
+    }
+    try {
+        $db->exec(
+            'CREATE TABLE IF NOT EXISTS work_notices (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                teacher_id VARCHAR(64) NOT NULL,
+                class_id VARCHAR(64) NOT NULL,
+                student_id VARCHAR(64) NOT NULL,
+                kind VARCHAR(20) NOT NULL,
+                ref_id VARCHAR(64) NOT NULL,
+                title VARCHAR(200) NOT NULL,
+                student_name VARCHAR(160) NOT NULL,
+                subject VARCHAR(160) NOT NULL,
+                needs_grade TINYINT(1) NOT NULL DEFAULT 1,
+                audience VARCHAR(20) NOT NULL DEFAULT \'teacher\',
+                detail VARCHAR(80) NULL,
+                created_at DATETIME NOT NULL,
+                seen TINYINT(1) NOT NULL DEFAULT 0,
+                UNIQUE KEY uniq_work_notice (teacher_id, student_id, ref_id),
+                INDEX idx_work_notices_teacher (teacher_id, created_at)
+            )'
+        );
+        if (!prism_table_has_column($db, 'work_notices', 'audience')) {
+            $db->exec("ALTER TABLE work_notices ADD COLUMN audience VARCHAR(20) NOT NULL DEFAULT 'teacher'");
+            prism_table_columns($db, 'work_notices', true);
+        }
+        if (!prism_table_has_column($db, 'work_notices', 'detail')) {
+            $db->exec('ALTER TABLE work_notices ADD COLUMN detail VARCHAR(80) NULL');
+            prism_table_columns($db, 'work_notices', true);
+        }
+        $ready = true;
+    } catch (Throwable $e) {
+        error_log('PRISM work notices: ' . $e->getMessage());
+        $ready = false;
+    }
+    return $ready;
+}
+
+function prism_work_notice(PDO $db, string $classId, string $studentId, string $kind, string $refId, string $title, int $needsGrade = 1, string $audience = 'teacher', string $detail = ''): void {
+    if (!prism_ensure_work_notices($db)) {
+        return;
+    }
+    $classId = trim($classId);
+    $studentId = trim($studentId);
+    $refId = trim($refId);
+    $kind = trim($kind);
+    if ($classId === '' || $studentId === '' || $refId === '' || $kind === '') {
+        return;
+    }
+    try {
+        $cls = $db->prepare('SELECT teacher_id, subject FROM classes WHERE id = ?');
+        $cls->execute([$classId]);
+        $class = $cls->fetch();
+        if (!$class || empty($class['teacher_id'])) {
+            return;
+        }
+        $stu = $db->prepare('SELECT name FROM users WHERE id = ?');
+        $stu->execute([$studentId]);
+        $name = trim((string) ($stu->fetchColumn() ?: 'Student'));
+        if (strlen($name) > 160) {
+            $name = substr($name, 0, 160);
+        }
+        $title = trim($title) !== '' ? trim($title) : 'Work';
+        if (strlen($title) > 200) {
+            $title = substr($title, 0, 200);
+        }
+        $subject = trim((string) ($class['subject'] ?? ''));
+        if (strlen($subject) > 160) {
+            $subject = substr($subject, 0, 160);
+        }
+        $detail = trim($detail);
+        if (strlen($detail) > 80) {
+            $detail = substr($detail, 0, 80);
+        }
+        $audience = $audience === 'student' ? 'student' : 'teacher';
+        $db->prepare(
+            'INSERT INTO work_notices (teacher_id, class_id, student_id, kind, ref_id, title, student_name, subject, needs_grade, audience, detail, created_at, seen)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0)
+             ON DUPLICATE KEY UPDATE kind=VALUES(kind), title=VALUES(title), student_name=VALUES(student_name), subject=VALUES(subject), needs_grade=VALUES(needs_grade), audience=VALUES(audience), detail=VALUES(detail), class_id=VALUES(class_id), created_at=VALUES(created_at), seen=0'
+        )->execute([
+            $class['teacher_id'],
+            $classId,
+            $studentId,
+            $kind,
+            $refId,
+            $title,
+            $name,
+            $subject,
+            $needsGrade ? 1 : 0,
+            $audience,
+            $detail !== '' ? $detail : null,
+            prism_now_manila(),
+        ]);
+    } catch (Throwable $e) {
+        error_log('PRISM work notice: ' . $e->getMessage());
+    }
+}
+
+function prism_clear_work_notice(PDO $db, string $teacherId, string $studentId, string $refId): void {
+    if (!prism_ensure_work_notices($db)) {
+        return;
+    }
+    try {
+        $db->prepare('DELETE FROM work_notices WHERE teacher_id = ? AND student_id = ? AND ref_id = ?')
+           ->execute([trim($teacherId), trim($studentId), trim($refId)]);
+    } catch (Throwable $e) {
+        error_log('PRISM clear work notice: ' . $e->getMessage());
+    }
+}
+
 function prism_apply_work_gate(PDO $db, array $user, string $table): void {
     if (($user['role'] ?? '') !== 'teacher') {
         fail('Forbidden', 403);

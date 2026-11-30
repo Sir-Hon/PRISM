@@ -1517,9 +1517,20 @@ const PrismSubmissions = {
   },
 };
 
+const PrismWork = {
+  async notices() {
+    const data = await apiGet('content', 'teacher_notices');
+    return data.notices || [];
+  },
+  async seen() {
+    return await apiCall('content', 'seen_teacher_notices', 'POST', {});
+  },
+};
+
 if (typeof window !== 'undefined') {
   window.PrismSubmissions = PrismSubmissions;
   window.PrismAssignments = PrismAssignments;
+  window.PrismWork = PrismWork;
 }
 
 // ══════════════════════════════════════════════════════
@@ -2027,16 +2038,6 @@ function prismPaintPeoplePeek(anchor, person, card) {
   bio.textContent = said || (card ? 'No bio yet.' : 'Please wait');
   if (!said) bio.classList.add('is-empty');
   body.appendChild(bio);
-  var open = document.createElement('button');
-  open.type = 'button';
-  open.className = 'people-peek-open';
-  open.textContent = 'View profile';
-  open.addEventListener('click', function (ev) {
-    ev.preventDefault();
-    ev.stopPropagation();
-    prismOpenPeopleProfile(anchor, person, card);
-  });
-  body.appendChild(open);
   node.appendChild(body);
   node.addEventListener('mouseenter', prismCancelPeekHide);
   node.addEventListener('mouseleave', function () {

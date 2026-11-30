@@ -777,31 +777,11 @@ function QG_safeLink(url) {
   if (typeof prismNormalizeHttpUrl === 'function') return prismNormalizeHttpUrl(raw) || '';
   return /^https?:\/\//i.test(raw) ? raw : '';
 }
-function QG_fileUrl(path) {
-  if (!path) return '';
-  if (typeof prismResolveUploadUrl === 'function') return prismResolveUploadUrl(path);
-  return path;
-}
 function QG_fileBlock(file) {
   var name = file.name || file.file_name || 'File';
   var mime = file.mime || file.mime_type || '';
   var path = file.path || file.file_path || '';
-  var url = QG_fileUrl(path);
-  var ext = typeof prismFileExt === 'function' ? prismFileExt(name) : '';
-  var kind = typeof prismMaterialKind === 'function' ? prismMaterialKind(mime, name, 'file') : '';
-  var bar = '<div class="qg-work-file-bar"><span>' + QG_esc(name) + '</span>'
-    + '<button type="button" class="t-btn qg-file" data-path="' + QG_esc(path) + '" data-mime="' + QG_esc(mime) + '" data-name="' + QG_esc(name) + '">Open</button></div>';
-  var body = '';
-  if ((kind === 'pdf' || ext === 'pdf' || mime === 'application/pdf') && url) {
-    body = '<iframe class="qg-file-frame" src="' + QG_esc(url) + '" title="' + QG_esc(name) + '"></iframe>';
-  } else if ((kind === 'image' || /^image\//i.test(mime)) && url) {
-    body = '<img class="qg-file-img" src="' + QG_esc(url) + '" alt="' + QG_esc(name) + '">';
-  } else if ((kind === 'video-file' || /^video\//i.test(mime)) && url) {
-    body = '<video class="qg-file-frame" src="' + QG_esc(url) + '" controls></video>';
-  } else if ((ext === 'txt' || /^text\//i.test(mime)) && url) {
-    body = '<iframe class="qg-file-frame" src="' + QG_esc(url) + '" title="' + QG_esc(name) + '"></iframe>';
-  }
-  return '<div class="qg-work-file">' + bar + body + '</div>';
+  return '<button type="button" class="qg-file-row qg-file" data-path="' + QG_esc(path) + '" data-mime="' + QG_esc(mime) + '" data-name="' + QG_esc(name) + '">' + QG_esc(name) + '</button>';
 }
 function QG_showAssignment(studentId) {
   var assignment = QG_currentAssignment();
@@ -822,7 +802,7 @@ function QG_showAssignment(studentId) {
     var noteHtml = typeof prismLinkifyHtml === 'function' ? prismLinkifyHtml(row.note) : QG_esc(row.note);
     bits += '<div class="qg-work-note">' + noteHtml + '</div>';
   }
-  if (href) bits += '<p class="qg-work-link"><a href="' + QG_esc(href) + '" target="_blank" rel="noopener">' + QG_esc(href) + '</a></p>';
+  if (href) bits += '<a class="qg-file-row" href="' + QG_esc(href) + '" target="_blank" rel="noopener">' + QG_esc(href) + '</a>';
   var files = [];
   try {
     var rawFiles = row.attachments_json;
@@ -836,6 +816,7 @@ function QG_showAssignment(studentId) {
   if (!files.length && row.file_path) files.push({ path: row.file_path, mime: row.mime_type || '', name: row.file_name || 'File' });
   if (files.length) bits += files.map(QG_fileBlock).join('');
   else if (row.file_name) bits += '<p class="qg-note">' + QG_esc(row.file_name) + ' is not stored as a file that can be opened here.</p>';
+  if (bits) bits = '<div class="qg-work"><div class="qg-work-label">Submitted work</div>' + bits + '</div>';
   var score = '<div class="qg-review-bar"><div class="qg-review-score"><label>Score <input type="number" min="0"'
     + (total ? ' max="' + total + '"' : '') + ' id="qg-asgn-score" value="' + (QG_hasScore(row) ? QG_esc(row.score) : '') + '">'
     + (total ? '<span>/ ' + total + '</span>' : '') + '</label>'

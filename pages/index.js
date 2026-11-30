@@ -1108,7 +1108,12 @@ function studentTurnInBlock(classId, a) {
     if (!lock) {
       actions += '<button type="button" class="asgn-unsubmit" onclick=\'unsubmitStudentAssignment(' + JSON.stringify(classId) + ',' + JSON.stringify(a.id) + ')\'>Unsubmit</button>';
     }
+    var scored = sub.score != null && String(sub.score) !== '';
+    var scoreBanner = scored
+      ? '<div class="asgn-score-banner"><div class="asgn-score-kicker">Score</div><div class="asgn-score-num">' + prismEscHtml(String(sub.score)) + (a.pts ? '<span>/ ' + prismEscHtml(String(a.pts)) + '</span>' : '') + '</div></div>'
+      : '';
     return '<div class="asgn-turnin is-done">'
+      + scoreBanner
       + '<div class="asgn-turnin-title">Your work</div>'
       + noteHtml
       + studentSubmissionFilesHtml(sub)
@@ -1326,12 +1331,16 @@ function studentAssignmentStreamHtml(classId, a, startOpen) {
   var metaBits = [];
   if (a.pts) metaBits.push(a.pts + ' points');
   metaBits.push(dueLine ? ('Due ' + dueLine) : 'No due date');
-  if (sub && sub.score != null && sub.score !== '') metaBits.push('Score ' + sub.score + (a.pts ? (' / ' + a.pts) : ''));
   if (state.key !== 'due') metaBits.push(state.label);
+  var scored = sub && sub.score != null && String(sub.score) !== '';
+  var scoreBadge = scored
+    ? '<div class="asgn-score"><b>' + prismEscHtml(String(sub.score)) + (a.pts ? '<small>/' + prismEscHtml(String(a.pts)) + '</small>' : '') + '</b><span>Score</span></div>'
+    : '';
   var html = '<details class="student-mat-acc"' + (startOpen ? ' open' : '') + ' ontoggle="prismFitTurnInNotes(this)">'
     + '<summary><div class="mat-icon-box" style="background:#fce7f3;">ASG</div>'
     + '<div class="mat-info"><div class="mat-title">' + prismEscHtml(a.title || 'Assignment') + '</div>'
-    + '<div class="mat-meta">' + prismEscHtml(metaBits.join(' · ')) + '</div></div></summary>'
+    + '<div class="mat-meta">' + prismEscHtml(metaBits.join(' · ')) + '</div></div>'
+    + scoreBadge + '</summary>'
     + '<div class="student-mat-body">';
   if (instructions) {
     html += '<div class="student-mat-note">' + (typeof prismLinkifyHtml === 'function' ? prismLinkifyHtml(instructions) : prismEscHtml(instructions)) + '</div>';
@@ -1379,7 +1388,7 @@ function buildStreamPanel(classId) {
         var overdue = qLock === 'deadline' || (!qLock && qDue && typeof prismIsPastDue === 'function' && prismIsPastDue(qDue, matchedQuiz.due_time) && !done);
         var scoreVal = scores[matchedQuiz.id] !== undefined ? scores[matchedQuiz.id] : scores[String(matchedQuiz.id)];
         if (done) {
-          quizActionHtml = '<div style="margin-top:.8rem;"><button class="take-btn done" disabled>Completed  · Score: '+scoreVal+'/'+matchedQuiz.totalPoints+'</button></div>';
+          quizActionHtml = '<div class="asgn-score-banner"><div class="asgn-score-kicker">Score</div><div class="asgn-score-num">' + prismEscHtml(String(scoreVal)) + (matchedQuiz.totalPoints ? '<span>/ ' + prismEscHtml(String(matchedQuiz.totalPoints)) + '</span>' : '') + '</div></div>';
         } else if (qLock === 'closed') {
           quizActionHtml = '<div style="margin-top:.8rem;"><button type="button" class="take-btn" style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;" onclick="alert(\'Your teacher closed this quiz.\')">Closed</button></div>';
         } else if (overdue) {

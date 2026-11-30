@@ -309,6 +309,26 @@ if ($method === 'POST' && $action === 'submit_score') {
          ON DUPLICATE KEY UPDATE score=VALUES(score), answers=VALUES(answers), item_scores=NULL, taken_at=NOW()';
     }
     $db->prepare($scoreSql)->execute([$b['quiz_id'], $user['id'], intval($b['score']), json_encode($b['answers']??[])]);
+    $needsGrade = 0;
+    $questions = json_decode((string) ($qrow['questions'] ?? '[]'), true);
+    if (is_array($questions)) {
+        foreach ($questions as $question) {
+            $qType = strtolower((string) ($question['type'] ?? ''));
+            if ($qType === 'sa' || $qType === 'essay') {
+                $needsGrade = 1;
+                break;
+            }
+        }
+    }
+    prism_work_notice(
+        $db,
+        (string) ($qrow['class_id'] ?? ''),
+        (string) $user['id'],
+        'quiz',
+        (string) ($qrow['id'] ?? $qid),
+        (string) ($qrow['title'] ?? 'Quiz'),
+        $needsGrade
+    );
     ok();
 }
 
@@ -319,7 +339,7 @@ if ($method === 'POST' && $action === 'review_score') {
     $b = getBody();
     $qid = (string) ($b['quiz_id'] ?? '');
     $studentId = (string) ($b['student_id'] ?? '');
-    $chk = $db->prepare('SELECT questions FROM quizzes WHERE id = ? AND teacher_id = ?');
+    $chk = $db->prepare('SELECT questions, title, class_id, total_points FROM quizzes WHERE id = ? AND teacher_id = ?');
     $chk->execute([$qid, $user['id']]);
     $quizRow = $chk->fetch();
     if (!$quizRow) fail('Quiz not found', 404);
@@ -341,6 +361,9 @@ if ($method === 'POST' && $action === 'review_score') {
     if (!$exists->fetch()) fail('That student has not submitted this quiz', 404);
     $db->prepare('UPDATE quiz_scores SET score = ?, item_scores = ? WHERE quiz_id = ? AND student_id = ?')
        ->execute([$total, json_encode($clean), $qid, $studentId]);
+    $quizMax = (int) ($quizRow['total_points'] ?? 0);
+    $scoreLabel = (string) $total . ($quizMax > 0 ? ('/' . $quizMax) : '');
+    prism_work_notice($db, (string) ($quizRow['class_id'] ?? ''), $studentId, 'graded', $qid, (string) ($quizRow['title'] ?? 'Quiz'), 0, 'student', $scoreLabel);
     ok(['score' => $total, 'item_scores' => $clean]);
 }
 
