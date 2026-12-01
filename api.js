@@ -1876,6 +1876,69 @@ async function prismAuthGuard(allowedRoles = []) {
 var PRISM_BANNER_COLORS = ['#1e1b2e','#064e3b','#0f766e','#0d9488','#1d4ed8','#7c3aed','#be123c','#9a3412','#1e293b','#0e7490'];
 var __prismBannerPop = null;
 
+var __prismBannerLegacy = {};
+
+function prismSectionBannerScope(section) {
+  var name = String(section || '').trim().replace(/\s+/g, ' ');
+  if (!name) return 'section-_';
+  var slug = name.toUpperCase().replace(/\s+/g, '_').replace(/[^A-Za-z0-9_-]/g, '');
+  if (!slug) slug = '_';
+  if (slug.length > 60) slug = slug.slice(0, 60);
+  return 'section-' + slug;
+}
+
+function prismSectionBannerLegacySuffix(section) {
+  var raw = String(section || '').trim();
+  if (!raw) raw = '_';
+  return encodeURIComponent(raw).replace(/[^A-Za-z0-9_-]/g, '');
+}
+
+function prismBannerLookFromRaw(raw) {
+  try {
+    var data = JSON.parse(raw || 'null');
+    if (!data || typeof data !== 'object') return null;
+    var color = /^#[0-9a-fA-F]{6}$/.test(data.color || '') ? data.color : '';
+    var image = typeof data.image === 'string' && data.image.indexOf('data:image/') === 0 ? data.image : '';
+    if (!color && !image) return null;
+    return { color: color, image: image };
+  } catch (e) {
+    return null;
+  }
+}
+
+/** A section banner used to be stored inside one class. Move the first saved design onto the section. */
+function prismAdoptLocalSectionBanner(section) {
+  var scope = prismSectionBannerScope(section);
+  var suffix = prismSectionBannerLegacySuffix(section);
+  __prismBannerLegacy[scope] = suffix;
+  var uid = 'local';
+  try { uid = sessionStorage.getItem('prism_user_id') || 'local'; } catch (e) { uid = 'local'; }
+  var prefix = 'prism_banner_' + uid + '_section-';
+  var marker = '-' + suffix;
+  var keys = [];
+  var best = null;
+  for (var i = 0; i < localStorage.length; i++) {
+    var key = localStorage.key(i);
+    if (!key || key.indexOf(prefix) !== 0 || key.slice(-marker.length) !== marker) continue;
+    var classPart = key.slice(prefix.length, key.length - marker.length);
+    if (!classPart) continue;
+    keys.push(key);
+    var look = prismBannerLookFromRaw(localStorage.getItem(key));
+    if (look && (!best || (look.image && !best.image))) best = look;
+  }
+  var current = prismBannerRead(scope);
+  if (!current && best) {
+    prismBannerWrite(scope, best);
+    current = prismBannerRead(scope);
+  }
+  if (current) {
+    keys.forEach(function (key) {
+      try { localStorage.removeItem(key); } catch (e) { /* the shared copy is already kept */ }
+    });
+  }
+  return scope;
+}
+
 function prismBannerKey(scope) {
   var uid = '';
   try { uid = sessionStorage.getItem('prism_user_id') || ''; } catch (e) { uid = ''; }
@@ -1913,7 +1976,9 @@ function prismBannerWrite(scope, data, skipServer) {
 function prismBannerServerPut(scope, data) {
   var color = data && data.color ? data.color : '';
   var image = data && data.image ? data.image : '';
-  return apiCall('profile', 'save_banner', 'POST', { scope: scope, color: color, image: image }).catch(function () {
+  var body = { scope: scope, color: color, image: image };
+  if (__prismBannerLegacy[scope]) body.legacy = __prismBannerLegacy[scope];
+  return apiCall('profile', 'save_banner', 'POST', body).catch(function () {
     return null;
   });
 }
@@ -1923,7 +1988,9 @@ function prismBannerServerGet(scope) {
   if (cached && cached.__promise) return cached.__promise;
   if (cached && cached.__pending !== true && (cached.color || cached.image)) return Promise.resolve(cached);
   var gen = __prismBannerGen[scope] || 0;
-  var promise = apiGet('profile', 'banner', { scope: scope }).then(function (res) {
+  var params = { scope: scope };
+  if (__prismBannerLegacy[scope]) params.legacy = __prismBannerLegacy[scope];
+  var promise = apiGet('profile', 'banner', params).then(function (res) {
     var banner = res && res.banner;
     var saved = banner && (banner.color || banner.image) ? { color: banner.color || '', image: banner.image || '' } : null;
     if ((__prismBannerGen[scope] || 0) !== gen) {

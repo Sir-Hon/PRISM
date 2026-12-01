@@ -81,18 +81,61 @@ if ($action === 'avatar') {
     exit;
 }
 
+function prism_banner_look(array $row): ?array {
+    $color = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($row['color'] ?? '')) ? $row['color'] : '';
+    $image = (string) ($row['image'] ?? '');
+    if (!preg_match('#^data:image/(jpeg|png|webp);base64,#', $image)) $image = '';
+    if ($color === '' && $image === '') return null;
+    return ['color' => $color, 'image' => $image];
+}
+
+/** Older section banners were stored once per class. Drop those copies once the section has one shared design. */
+function prism_forget_class_section_banners(PDO $db, string $userId, string $scope, string $legacy): void {
+    $legacy = preg_replace('/[^A-Za-z0-9_-]/', '', $legacy);
+    if ($legacy === '' || !str_starts_with($scope, 'section-')) return;
+    $all = $db->prepare('SELECT scope FROM user_banners WHERE user_id = ? AND scope LIKE \'section-%\'');
+    $all->execute([$userId]);
+    $del = $db->prepare('DELETE FROM user_banners WHERE user_id = ? AND scope = ?');
+    $tail = '-' . $legacy;
+    foreach ($all->fetchAll() as $cand) {
+        $old = (string) ($cand['scope'] ?? '');
+        if ($old === '' || $old === $scope || !str_ends_with($old, $tail)) continue;
+        $classPart = substr($old, strlen('section-'), -strlen($tail));
+        if ($classPart === '') continue;
+        $del->execute([$userId, $old]);
+    }
+}
+
 if ($action === 'banner') {
     if (!prism_ensure_user_banners($db)) ok(['banner' => null]);
     $scope = prism_banner_scope((string) ($_GET['scope'] ?? 'greet'));
     $stmt = $db->prepare('SELECT color, image FROM user_banners WHERE user_id = ? AND scope = ?');
     $stmt->execute([$user['id'], $scope]);
     $row = $stmt->fetch();
-    if (!$row) ok(['banner' => null]);
-    $color = preg_match('/^#[0-9a-fA-F]{6}$/', (string) $row['color']) ? $row['color'] : '';
-    $image = (string) ($row['image'] ?? '');
-    if (!preg_match('#^data:image/(jpeg|png|webp);base64,#', $image)) $image = '';
-    if ($color === '' && $image === '') ok(['banner' => null]);
-    ok(['banner' => ['color' => $color, 'image' => $image]]);
+    $look = $row ? prism_banner_look($row) : null;
+    $legacy = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($_GET['legacy'] ?? ''));
+    if (!$look && $legacy !== '' && str_starts_with($scope, 'section-')) {
+        $all = $db->prepare('SELECT scope, color, image FROM user_banners WHERE user_id = ? AND scope LIKE \'section-%\'');
+        $all->execute([$user['id']]);
+        $tail = '-' . $legacy;
+        foreach ($all->fetchAll() as $cand) {
+            $old = (string) ($cand['scope'] ?? '');
+            if ($old === $scope || !str_ends_with($old, $tail)) continue;
+            $classPart = substr($old, strlen('section-'), -strlen($tail));
+            if ($classPart === '') continue;
+            $found = prism_banner_look($cand);
+            if ($found && (!$look || ($found['image'] !== '' && $look['image'] === ''))) $look = $found;
+        }
+        if ($look) {
+            $db->prepare(
+                'INSERT INTO user_banners (user_id, scope, color, image) VALUES (?,?,?,?)
+                 ON DUPLICATE KEY UPDATE color = VALUES(color), image = VALUES(image)'
+            )->execute([$user['id'], $scope, $look['color'], $look['image'] === '' ? null : $look['image']]);
+        }
+    }
+    if ($look) prism_forget_class_section_banners($db, (string) $user['id'], $scope, $legacy);
+    if (!$look) ok(['banner' => null]);
+    ok(['banner' => $look]);
 }
 
 if ($method === 'POST' && $action === 'save_banner') {
@@ -107,14 +150,17 @@ if ($method === 'POST' && $action === 'save_banner') {
         fail('Use a JPG, PNG, or WebP photo.');
     }
     if (strlen($image) > 1200000) fail('That photo is too large to save.');
+    $legacy = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($b['legacy'] ?? ''));
     if ($color === '' && $image === '') {
         $db->prepare('DELETE FROM user_banners WHERE user_id = ? AND scope = ?')->execute([$user['id'], $scope]);
+        prism_forget_class_section_banners($db, (string) $user['id'], $scope, $legacy);
         ok(['saved' => true]);
     }
     $db->prepare(
         'INSERT INTO user_banners (user_id, scope, color, image) VALUES (?,?,?,?)
          ON DUPLICATE KEY UPDATE color = VALUES(color), image = VALUES(image)'
     )->execute([$user['id'], $scope, $color, $image === '' ? null : $image]);
+    prism_forget_class_section_banners($db, (string) $user['id'], $scope, $legacy);
     ok(['saved' => true]);
 }
 

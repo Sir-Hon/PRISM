@@ -502,9 +502,10 @@ function paintSectionCards(host, onPick, emptyText) {
     card.querySelector('.gc-card-title').textContent = sec || 'No section';
     card.querySelector('.gc-meta').textContent = people.length + (people.length === 1 ? ' student' : ' students');
     if (typeof prismBannerMount === 'function') {
-      var scope = 'section-' + String(activeClassId) + '-' + encodeURIComponent(sec || '_');
-      var look = typeof prismBannerRead === 'function' ? prismBannerRead(scope) : null;
-      prismBannerMount(top, scope, look ? {} : { saved: { color: color } });
+      var scope = typeof prismAdoptLocalSectionBanner === 'function'
+        ? prismAdoptLocalSectionBanner(sec)
+        : ('section-' + encodeURIComponent(sec || '_'));
+      prismBannerMount(top, scope, {});
       var custom = top.querySelector('.banner-custom');
       if (custom) card.appendChild(custom);
     }
@@ -826,6 +827,7 @@ function renderWorkspacePage() {
 
 function switchSub(name, btn) {
   if (name === 'materials' || name === 'assignments') name = 'classwork';
+  var changed = name !== activeSub;
   if (activeSub === 'records' && name !== 'records' && typeof flushSave === 'function') flushSave();
   activeSub = name;
   document.querySelectorAll('.sub-panel').forEach(p=>p.classList.remove('active'));
@@ -836,10 +838,7 @@ function switchSub(name, btn) {
   if (tab) tab.classList.add('active');
   var pick = document.getElementById('class-sub-pick');
   if (pick && pick.value !== name) pick.value = name;
-  if (workspaceBrowseSection != null) {
-    if (recordsBrowseSection == null) recordsBrowseSection = workspaceBrowseSection;
-    if (typeof QG_section !== 'undefined' && QG_section == null) QG_section = workspaceBrowseSection;
-  }
+  if (changed) clearOpenSection();
   if (name === 'grades' && typeof QG_renderBrowse === 'function') QG_renderBrowse();
   if (name === 'records') renderRecordsBrowse();
   applySectionGate();
