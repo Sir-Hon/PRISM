@@ -1123,14 +1123,45 @@ function prismSafeAvatarUrl(avatar) {
   return '';
 }
 
+function prismPersonHasAvatar(person) {
+  if (!person) return false;
+  const flag = person.has_avatar;
+  return flag === 1 || flag === true || flag === '1';
+}
+
+function prismPersonAvatarSrc(person) {
+  const direct = prismSafeAvatarUrl(person && person.avatar);
+  if (direct) return direct;
+  const id = person && (person.id || person.user_id) ? String(person.id || person.user_id) : '';
+  if (!id || !prismPersonHasAvatar(person)) return '';
+  const root = typeof prismApiRootPrefix === 'function' ? prismApiRootPrefix() : 'api';
+  return root + '/profile.php?action=avatar&user_id=' + encodeURIComponent(id);
+}
+
+function prismAvatarFallback(img) {
+  if (!img || !img.getAttribute) return;
+  const initial = img.getAttribute('data-av-fallback');
+  if (initial == null) return;
+  const span = document.createElement('span');
+  span.className = img.className;
+  span.textContent = initial || '?';
+  if (img.parentNode) img.parentNode.replaceChild(span, img);
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('error', function (e) {
+    const img = e.target;
+    if (img && img.tagName === 'IMG') prismAvatarFallback(img);
+  }, true);
+}
+
 function prismRosterAvatarHtml(person, sizePx) {
   const size = sizePx || 30;
   const name = String((person && (person.name || person.id)) || '?');
   const initial = name.charAt(0).toUpperCase();
-  const src = prismSafeAvatarUrl(person && person.avatar);
+  const src = prismPersonAvatarSrc(person);
   const box = 'width:' + size + 'px;height:' + size + 'px;border-radius:50%;flex-shrink:0;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;';
   if (src) {
-    return '<span class="student-avatar" style="' + box + 'padding:0;background:#e5e7eb;"><img src="' + prismEscAttr(src) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;"/></span>';
+    return '<span class="student-avatar" style="' + box + 'padding:0;background:#e5e7eb;"><img src="' + prismEscAttr(src) + '" alt="" data-av-fallback="' + prismEscAttr(initial) + '" style="width:100%;height:100%;object-fit:cover;display:block;"/></span>';
   }
   return '<span class="student-avatar" style="' + box + '">' + prismEscHtml(initial) + '</span>';
 }
@@ -1141,6 +1172,7 @@ function prismMapStudentRow(s) {
     name: (s && s.name) || '',
     section: (s && s.section) || '',
     avatar: (s && s.avatar) || '',
+    has_avatar: prismPersonHasAvatar(s) ? 1 : 0,
   };
 }
 
@@ -1185,9 +1217,9 @@ function prismPaintTopbarAvatar(profile) {
   if (!tb) return;
   const name = (profile && profile.name) || sessionStorage.getItem('prism_user_name') || '';
   const initial = String(name || 'U').charAt(0).toUpperCase();
-  const src = typeof prismSafeAvatarUrl === 'function' ? prismSafeAvatarUrl(profile && profile.avatar) : '';
+  const src = prismPersonAvatarSrc(profile);
   if (src) {
-    tb.innerHTML = '<img src="' + prismEscAttr(src) + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" alt=""/>';
+    tb.innerHTML = '<img src="' + prismEscAttr(src) + '" data-av-fallback="' + prismEscAttr(initial) + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" alt=""/>';
     return;
   }
   tb.textContent = initial;
@@ -1201,6 +1233,8 @@ function prismCacheUserProfile(user) {
   } catch (e) { /* ignore */ }
   const next = Object.assign({}, prev);
   if (user.name != null) next.name = user.name;
+  if (Object.prototype.hasOwnProperty.call(user, 'has_avatar')) next.has_avatar = prismPersonHasAvatar(user) ? 1 : 0;
+  if (user.id) next.id = user.id;
   if (Object.prototype.hasOwnProperty.call(user, 'avatar')) {
     const incoming = user.avatar || '';
     if (user.avatarPending) {
@@ -1356,7 +1390,7 @@ const PrismClasses = {
     return data.students || [];
   },
   async getMembers(class_id) {
-    const data = await apiGet('classes', 'students', { class_id: class_id, avatars: '1' });
+    const data = await apiGet('classes', 'students', { class_id: class_id });
     return {
       teacher: data.teacher || null,
       students: data.students || [],
@@ -1966,8 +2000,8 @@ function prismPlacePeoplePeek(anchor) {
 }
 
 function prismPersonPhoto(person, card, anchor) {
-  var raw = (card && card.avatar) || (person && person.avatar) || '';
-  var src = prismSafeAvatarUrl(raw);
+  var src = prismPersonAvatarSrc(person);
+  if (!src && card) src = prismPersonAvatarSrc({ id: person && person.id, has_avatar: card.has_avatar, avatar: card.avatar });
   if (src) return src;
   return prismPeekPhoto(anchor);
 }
@@ -2275,7 +2309,7 @@ function prismBannerApply(el, saved) {
   if (saved.image) {
     var safe = String(saved.image).replace(/["\\()]/g, '');
     el.style.backgroundColor = color;
-    el.style.backgroundImage = 'linear-gradient(180deg,rgba(0,0,0,.28),rgba(0,0,0,.45)),url("' + safe + '")';
+    el.style.backgroundImage = 'linear-gradient(180deg,rgba(0,0,0,.22) 0%,rgba(0,0,0,.58) 62%,rgba(0,0,0,.78) 100%),url("' + safe + '")';
     el.style.backgroundSize = 'cover';
     el.style.backgroundPosition = 'center';
     el.style.backgroundRepeat = 'no-repeat';

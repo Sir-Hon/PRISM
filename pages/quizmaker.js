@@ -520,14 +520,14 @@ function renderOpts(q){
         <input type="text" value="${esc(o.text)}" placeholder="Choice ${qmLetter(i)}" oninput="updateOpt('${q.id}',${i},this.value)"/>
         <label class="choice-key"><input type="radio" name="cr-${q.id}" ${o.correct?'checked':''} onchange="setCorrect('${q.id}',${i})"/> Correct</label>
         ${q.options.length>2?`<button type="button" class="mc-rm" onclick="removeOpt('${q.id}',${i})" aria-label="Remove choice">&times;</button>`:''}
-      </div>`).join('')}
+    </div>`).join('')}
       ${q.options.length<6?`<button type="button" class="mc-add" onclick="addOpt('${q.id}')">+ Add a choice</button>`:''}
-    </div>`;
+  </div>`;
   } else if(q.type==='tf'){
     body = `<div class="tf-row">
       <button type="button" class="tf-btn ${q.tfAnswer==='true'?'sel-true':''}" onclick="setTF('${q.id}','true')">True</button>
       <button type="button" class="tf-btn ${q.tfAnswer==='false'?'sel-false':''}" onclick="setTF('${q.id}','false')">False</button>
-    </div>`;
+  </div>`;
   } else if(q.type==='mtf'){
     var trueMode = q.mtfMode!=='fix';
     body = '<div class="mtf-edit">'
@@ -857,8 +857,8 @@ function qmCleanQuestion(q){
 function qmQuestionProblem(q, n){
   if (q.type==='part') {
     if (!String(q.title||'').trim()) return 'Each part needs a name.';
-    return '';
-  }
+  return '';
+}
   var label = 'Question ' + n;
   if (!String(q.question||'').trim()) return label + ' needs text.';
   if (q.type==='mc') {
@@ -937,14 +937,14 @@ async function publishQuiz(){
     const quizId=saved.id||d.id;
     const author=sessionStorage.getItem('prism_user_name')||'Teacher';
     if (!editingWasPublished) {
-      await PrismPosts.add({
-        class_id:activeClassId,
-        type:'quiz',
+    await PrismPosts.add({
+      class_id:activeClassId,
+      type:'quiz',
         body:`New quiz: "${d.title}" — ${realCount} questions, ${d.totalPoints} pts${d.due?' · Due '+(typeof prismFormatDueLine==='function'?prismFormatDueLine(d.due,d.due_time):d.due):''}`,
-        quiz_id:quizId,
-        author,
-        target_section:qmGetTargetSectionForApi(),
-      });
+      quiz_id:quizId,
+      author,
+      target_section:qmGetTargetSectionForApi(),
+    });
     }
     d.published=true; d.publishedAt=new Date().toISOString(); d.id=quizId;
     d.target_section = qmGetTargetSectionForApi() || '';
@@ -1431,7 +1431,7 @@ window.addEventListener('DOMContentLoaded', async function(){
     qmSectionLocked = true;
     activeQmTargetSection = params.get('section') || '';
   } else {
-    qmLoadTargetSection(activeClassId);
+  qmLoadTargetSection(activeClassId);
   }
   try {
     var studs = await PrismClasses.getStudents(activeClassId);

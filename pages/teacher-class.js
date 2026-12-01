@@ -99,14 +99,14 @@ function seedClassCaches(classId) {
 function storeClassWork(classId, mats, asgns) {
   _materialsCache[classId] = (mats || []).map(slimStoredMaterial);
   _assignmentsCache[classId] = asgns || [];
-  try {
-    const allA = JSON.parse(localStorage.getItem('prism_teacher_assignments') || '{}');
+    try {
+      const allA = JSON.parse(localStorage.getItem('prism_teacher_assignments') || '{}');
     allA[classId] = _assignmentsCache[classId];
-    localStorage.setItem('prism_teacher_assignments', JSON.stringify(allA));
-    const allM = JSON.parse(localStorage.getItem('prism_teacher_materials') || '{}');
+      localStorage.setItem('prism_teacher_assignments', JSON.stringify(allA));
+      const allM = JSON.parse(localStorage.getItem('prism_teacher_materials') || '{}');
     allM[classId] = _materialsCache[classId];
-    localStorage.setItem('prism_teacher_materials', JSON.stringify(allM));
-  } catch (e) { /* ignore */ }
+      localStorage.setItem('prism_teacher_materials', JSON.stringify(allM));
+    } catch (e) { /* ignore */ }
 }
 
 var __classDataToken = 0;
@@ -582,13 +582,18 @@ function renderRecordsBrowse() {
 var recordAvatarCache = {};
 var recordAvatarState = {};
 function personAvatarNode(person) {
-  var raw = (person && person.avatar) || recordAvatarCache[String(person && person.id)] || '';
-  var photo = typeof prismSafeAvatarUrl === 'function' ? prismSafeAvatarUrl(raw) : (typeof prismPeoplePhoto === 'function' ? prismPeoplePhoto(raw) : '');
+  var cached = recordAvatarCache[String(person && person.id)] || null;
+  var view = person || {};
+  if (cached && typeof cached === 'object') {
+    view = Object.assign({}, person || {}, { has_avatar: cached.has_avatar, avatar: (person && person.avatar) || cached.avatar || '' });
+  }
+  var photo = typeof prismPersonAvatarSrc === 'function' ? prismPersonAvatarSrc(view) : '';
   if (photo) {
     var img = document.createElement('img');
     img.className = 'people-av';
     img.alt = '';
     img.src = photo;
+    img.setAttribute('data-av-fallback', prismFormalName(person && person.name).charAt(0).toUpperCase() || '?');
     return img;
   }
   var mark = document.createElement('span');
@@ -604,10 +609,14 @@ function fillRecordAvatars(browse, section) {
   browse.dataset.avatarStamp = stamp;
   if (recordAvatarState[classId]) return;
   recordAvatarState[classId] = 'loading';
-  PrismClasses.getStudents(classId, { avatars: true }).then(function (rows) {
-    (rows || []).forEach(function (student) {
-      if (student && student.id) recordAvatarCache[String(student.id)] = student.avatar || '';
+  PrismClasses.getStudents(classId).then(function (rows) {
+    var mapped = (rows || []).map(function (student) {
+      return typeof prismMapStudentRow === 'function' ? prismMapStudentRow(student) : student;
     });
+    mapped.forEach(function (student) {
+      if (student && student.id) recordAvatarCache[String(student.id)] = student;
+    });
+    try { localStorage.setItem('prism_students_' + classId, JSON.stringify(mapped)); } catch (e) {}
     recordAvatarState[classId] = 'done';
     if (!browse.isConnected || browse.dataset.avatarStamp !== stamp) return;
     if (String(recordsBrowseSection) !== String(section) || String(activeClassId) !== classId) return;
@@ -854,13 +863,13 @@ function prismPeoplePhoto(raw) {
 function prismPeopleRow(person, role) {
   var row = document.createElement('div');
   row.className = 'people-row';
-  var raw = (person && person.avatar) || recordAvatarCache[String(person && person.id)] || '';
-  var photo = typeof prismSafeAvatarUrl === 'function' ? prismSafeAvatarUrl(raw) : prismPeoplePhoto(raw);
+  var photo = typeof prismPersonAvatarSrc === 'function' ? prismPersonAvatarSrc(person) : '';
   if (photo) {
     var img = document.createElement('img');
     img.className = 'people-av';
     img.alt = '';
     img.src = photo;
+    img.setAttribute('data-av-fallback', String((person && person.name) || '?').trim().charAt(0).toUpperCase() || '?');
     row.appendChild(img);
   } else {
     var mark = document.createElement('span');
@@ -1480,12 +1489,12 @@ async function addMaterial(){
     const matRes = editingId ? await saveMaterialUpdate(matBody) : await PrismMaterials.add(matBody);
     if (!editingId) {
       const streamAttach = (matRes && matRes.file_path) ? matRes.file_path : (urls[0] || '');
-      await PrismPosts.add({
-        class_id:activeClassId, teacherId:TEACHER_ID, type:'material',
-        body:'New material: "'+title+'"', attachment: streamAttach,
-        author:sessionStorage.getItem('prism_user_name')||'Teacher',
-        target_section: getWorkspaceTargetSectionForApi(),
-      });
+    await PrismPosts.add({
+      class_id:activeClassId, teacherId:TEACHER_ID, type:'material',
+      body:'New material: "'+title+'"', attachment: streamAttach,
+      author:sessionStorage.getItem('prism_user_name')||'Teacher',
+      target_section: getWorkspaceTargetSectionForApi(),
+    });
     }
     document.getElementById('mat-title').value='';
     if (descEl) descEl.value='';
@@ -1926,12 +1935,12 @@ async function addAssignment(){
     const asgnRes = editingId ? await saveAssignmentUpdate(asgnBody) : await PrismAssignments.add(asgnBody);
     if (!editingId) {
       const dueLine = due && typeof prismFormatAssignmentDue === 'function' ? prismFormatAssignmentDue(due, dueTime) : due;
-      const streamAttach = (asgnRes && asgnRes.attach_file_path) ? asgnRes.attach_file_path : (attachUrl || null);
-      await PrismPosts.add({
-        class_id:activeClassId, teacherId:TEACHER_ID, type:'assignment',
-        body:'New assignment: "'+title+'"'+(due?' · Due '+dueLine:''),
-        attachment: streamAttach,
-        author:sessionStorage.getItem('prism_user_name')||'Teacher',
+    const streamAttach = (asgnRes && asgnRes.attach_file_path) ? asgnRes.attach_file_path : (attachUrl || null);
+    await PrismPosts.add({
+      class_id:activeClassId, teacherId:TEACHER_ID, type:'assignment',
+      body:'New assignment: "'+title+'"'+(due?' · Due '+dueLine:''),
+      attachment: streamAttach,
+      author:sessionStorage.getItem('prism_user_name')||'Teacher',
         target_section: assignmentTargetSection(),
       });
     }

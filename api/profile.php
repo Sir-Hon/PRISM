@@ -43,6 +43,44 @@ function prism_banner_scope(string $scope): string {
     return $scope;
 }
 
+if ($action === 'avatar') {
+    $uid = trim((string) ($_GET['user_id'] ?? $user['id']));
+    if ($uid === '') fail('Missing person', 400);
+    $self = (string) $user['id'] === $uid;
+    $admin = ($user['role'] ?? '') === 'admin';
+    if (!$self && !$admin && !prism_shares_class_with($db, (string) $user['id'], $uid)) {
+        fail('Forbidden', 403);
+    }
+    $stmt = $db->prepare('SELECT avatar FROM users WHERE id = ?');
+    $stmt->execute([$uid]);
+    $avatar = $stmt->fetchColumn();
+    if (!is_string($avatar) || !preg_match('#^data:image/(jpeg|jpg|png|webp|gif);base64,(.+)$#s', $avatar, $m)) {
+        while (ob_get_level() > 0) ob_end_clean();
+        http_response_code(404);
+        exit;
+    }
+    $mime = strtolower($m[1]) === 'jpg' ? 'jpeg' : strtolower($m[1]);
+    $bytes = base64_decode($m[2], true);
+    if ($bytes === false || $bytes === '') {
+        while (ob_get_level() > 0) ob_end_clean();
+        http_response_code(404);
+        exit;
+    }
+    $etag = '"' . md5($bytes) . '"';
+    $cached = trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
+    while (ob_get_level() > 0) ob_end_clean();
+    header('Cache-Control: private, max-age=86400');
+    header('ETag: ' . $etag);
+    header('X-Content-Type-Options: nosniff');
+    if ($cached === $etag) {
+        http_response_code(304);
+        exit;
+    }
+    header('Content-Type: image/' . $mime);
+    echo $bytes;
+    exit;
+}
+
 if ($action === 'banner') {
     if (!prism_ensure_user_banners($db)) ok(['banner' => null]);
     $scope = prism_banner_scope((string) ($_GET['scope'] ?? 'greet'));
@@ -113,7 +151,7 @@ if ($action === 'peek') {
     if (!$self && !$admin && !prism_shares_class_with($db, (string) $user['id'], $uid)) {
         fail('Forbidden', 403);
     }
-    $stmt = $db->prepare('SELECT id, name, role, section, bio, member_since, avatar FROM users WHERE id = ?');
+    $stmt = $db->prepare('SELECT id, name, role, section, bio, member_since, (avatar IS NOT NULL) AS has_avatar FROM users WHERE id = ?');
     $stmt->execute([$uid]);
     $row = $stmt->fetch();
     if (!$row) fail('Not found', 404);
@@ -142,7 +180,7 @@ if ($action === 'peek') {
         'section' => (string) ($row['section'] ?? ''),
         'bio' => $bio,
         'since' => (string) ($row['member_since'] ?? ''),
-        'avatar' => is_string($row['avatar'] ?? null) ? $row['avatar'] : '',
+        'has_avatar' => ((string) ($row['has_avatar'] ?? '0') === '1') ? 1 : 0,
         'banner' => $banner,
     ]]);
 }

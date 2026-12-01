@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM - Quiz Maker</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=47"/>
+  <link rel="stylesheet" href="portal.css?v=48"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     :root { --t:#7c3aed; --t-dark:#5b21b6; --t-light:#ddd6fe; --t-mid:#c4b5fd; --t-soft:#f5f3ff; --t-deep:#3b0764; }
@@ -145,6 +145,11 @@
     .mtf-key[readonly] { color:var(--t-dark); }
     .mtf-no { color:var(--t); font-weight:800; padding-bottom:.55rem; }
     .mtf-stem-input { flex:1; min-width:0; margin:0; }
+    @media(max-width:640px){
+      .pair-row { grid-template-columns:1fr; }
+      .mtf-edit { flex-wrap:wrap; }
+      .mtf-key { width:100%; max-width:100%; }
+    }
     .tf-icons { display:flex; gap:.55rem; }
     .tf-ico { width:44px; height:44px; border-radius:50%; border:2px solid var(--t-light); background:#fff; color:#6b7280; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; padding:0; }
     .tf-ico.sel-true { border-color:var(--t); background:var(--t-light); color:var(--t-dark); }
@@ -267,7 +272,7 @@
   </script>
 </head>
 <body>
-<script src="api.js?v=65"></script>
+<script src="api.js?v=67"></script>
 <script src="script.js?v=24"></script>
 <script src="portal-sidebar.js?v=40"></script>
 <div class="topbar">

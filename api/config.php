@@ -388,12 +388,21 @@ function prism_user_client_payload(PDO $db, array $row, bool $withAvatar = true)
         $out['superadmin'] = prism_is_superadmin_id($out['id']);
         $out['permissions'] = prism_admin_permissions($db, $out['id']);
     }
-    if ($withAvatar) {
-        $avatar = array_key_exists('avatar', $row) ? $row['avatar'] : null;
-        if (!array_key_exists('avatar', $row) && $out['id'] !== '') {
-            $av = $db->prepare('SELECT avatar FROM users WHERE id = ?');
+    if ($out['id'] !== '') {
+        try {
+            $av = $db->prepare('SELECT 1 FROM users WHERE id = ? AND avatar IS NOT NULL LIMIT 1');
             $av->execute([$out['id']]);
-            $avatar = $av->fetchColumn();
+            $out['has_avatar'] = $av->fetchColumn() ? 1 : 0;
+        } catch (Throwable $e) {
+            $out['has_avatar'] = 0;
+        }
+    }
+    if ($withAvatar && $out['has_avatar']) {
+        $avatar = array_key_exists('avatar', $row) ? $row['avatar'] : null;
+        if (!is_string($avatar) && $out['id'] !== '') {
+            $full = $db->prepare('SELECT avatar FROM users WHERE id = ?');
+            $full->execute([$out['id']]);
+            $avatar = $full->fetchColumn();
         }
         $out['avatar'] = is_string($avatar) ? $avatar : '';
     }

@@ -221,8 +221,7 @@ if ($method === 'POST' && $action === 'leave') {
 if ($method === 'GET' && $action === 'students') {
     $class_id = trim((string) ($_GET['class_id'] ?? ''));
     if ($class_id === '') fail('Class required');
-    $wantAvatars = (string) ($_GET['avatars'] ?? '') === '1';
-    $teacherAvatarSql = $wantAvatars ? ', u.avatar AS teacher_avatar' : '';
+    $teacherAvatarSql = ', (u.avatar IS NOT NULL) AS teacher_has_avatar';
     $cls = $db->prepare(
         'SELECT c.teacher_id, u.name AS teacher_name' . $teacherAvatarSql . '
          FROM classes c
@@ -239,9 +238,7 @@ if ($method === 'GET' && $action === 'students') {
         $allowed = (bool) $en->fetch();
     }
     if (!$allowed) fail('Forbidden', 403);
-    $cols = $wantAvatars
-        ? 'u.id, u.name, u.section, u.avatar, e.joined_at'
-        : 'u.id, u.name, u.section, e.joined_at';
+    $cols = 'u.id, u.name, u.section, e.joined_at, (u.avatar IS NOT NULL) AS has_avatar';
     $stmt = $db->prepare(
         'SELECT ' . $cols . '
          FROM enrollments e JOIN users u ON e.student_id = u.id
@@ -253,7 +250,7 @@ if ($method === 'GET' && $action === 'students') {
         'teacher' => [
             'id' => $class['teacher_id'],
             'name' => $class['teacher_name'] ?: $class['teacher_id'],
-            'avatar' => $wantAvatars ? ($class['teacher_avatar'] ?? null) : null,
+            'has_avatar' => ((string) ($class['teacher_has_avatar'] ?? '0') === '1') ? 1 : 0,
         ],
     ]);
 }

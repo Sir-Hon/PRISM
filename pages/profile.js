@@ -24,6 +24,18 @@ function getAllQuizzes() {
 }
 var ALL_QUIZZES = getAllQuizzes();
 
+function profileMineMap(classId) {
+  var uid = sessionStorage.getItem('prism_user_id') || '';
+  try {
+    var rows = JSON.parse(localStorage.getItem('prism_asgn_mine_' + uid + '_' + classId) || '[]');
+    var map = {};
+    (rows || []).forEach(function (row) {
+      var id = row && row.assignment_id != null ? String(row.assignment_id) : '';
+      if (id) map[id] = row;
+    });
+    return map;
+  } catch (e) { return {}; }
+}
 function getClasswork() {
   var uid  = sessionStorage.getItem('prism_user_id') || 'student';
   var role = sessionStorage.getItem('prism_role') || 'student';
@@ -34,15 +46,17 @@ function getClasswork() {
   var result   = [];
   classIds.forEach(function(cid) {
     var entry = joined[cid];
+    var mine = profileMineMap(cid);
     (allAsgns[cid] || []).forEach(function(a) {
       var due = a.due || a.due_date || '';
-      var past = due && (typeof prismIsPastDue === 'function'
+      var turnedIn = !!mine[String(a.id)];
+      var past = !turnedIn && due && (typeof prismIsPastDue === 'function'
         ? prismIsPastDue(due, a.due_time || '')
         : due < (typeof prismLocalDateStr === 'function' ? prismLocalDateStr() : ''));
       result.push({
         subject: entry.subject, subjectColor: '#7c3aed',
         title: a.title, due: due,
-        status: past ? 'overdue' : 'pending',
+        status: turnedIn ? 'done' : (past ? 'overdue' : 'pending'),
         type: a.type || 'assignment'
       });
     });
@@ -63,8 +77,10 @@ function getSubjectList() {
                    .find(function(cl){ return cl.id === e.classId; });
       col = info ? info.color : '#7c3aed';
     }
-    var asgns = (JSON.parse(localStorage.getItem('prism_teacher_assignments') || '{}')[e.classId] || []).length;
-    return { id: e.classId, subject: e.subject, color: col || '#7c3aed', tasks: asgns||1, done: 0 };
+    var list = JSON.parse(localStorage.getItem('prism_teacher_assignments') || '{}')[e.classId] || [];
+    var mine = profileMineMap(e.classId);
+    var done = list.filter(function (a) { return !!mine[String(a.id)]; }).length;
+    return { id: e.classId, subject: e.subject, color: col || '#7c3aed', tasks: list.length, done: done };
   });
 }
 var SUBJECT_LIST = getSubjectList();
@@ -72,6 +88,21 @@ var SUBJECT_LIST = getSubjectList();
 // 
 // PROFILE DATA (localStorage)
 // 
+function profileMissingCount() {
+  ALL_CLASSWORK = getClasswork();
+  var missing = ALL_CLASSWORK.filter(function (cc) { return cc.status === 'overdue'; }).length;
+  var uid = sessionStorage.getItem('prism_user_id') || '';
+  var scores = {};
+  try { scores = JSON.parse(localStorage.getItem('prism_quiz_scores_' + uid) || '{}'); } catch (e) {}
+  getAllQuizzes().forEach(function (q) {
+    var done = scores[q.id] !== undefined || scores[String(q.id)] !== undefined;
+    var past = !done && q.due && (typeof prismIsPastDue === 'function'
+      ? prismIsPastDue(q.due, '')
+      : q.due < (typeof prismLocalDateStr === 'function' ? prismLocalDateStr() : ''));
+    if (past) missing++;
+  });
+  return missing;
+}
 function getProfileKey() {
   var uid = sessionStorage.getItem('prism_user_id') || 'guest';
   return 'prism_profile_' + uid;
@@ -128,6 +159,49 @@ async function syncProfileClasses(user) {
      };
    });
    localStorage.setItem('prism_joined_' + userId, JSON.stringify(joined));
+   var jobs = mine.map(function (c) {
+     if (typeof PrismSubmissions === 'undefined' || !PrismSubmissions.getMineForClass) return Promise.resolve();
+     return PrismSubmissions.getMineForClass(c.id).then(function (rows) {
+       localStorage.setItem('prism_asgn_mine_' + userId + '_' + c.id, JSON.stringify(rows || []));
+     }).catch(function () {});
+   });
+   if (typeof PrismQuizzes !== 'undefined' && PrismQuizzes.getMyScores) {
+     jobs.push(PrismQuizzes.getMyScores().then(function (scores) {
+       localStorage.setItem('prism_quiz_scores_' + userId, JSON.stringify(scores || {}));
+     }).catch(function () {}));
+   }
+   if (typeof PrismAssignments !== 'undefined' && PrismAssignments.get) {
+     mine.forEach(function (c) {
+       jobs.push(PrismAssignments.get(c.id).then(function (rows) {
+         return { classId: c.id, rows: rows || [] };
+       }).catch(function () { return null; }));
+     });
+   }
+   var packed = await Promise.all(jobs);
+   var asgnUpdates = packed.filter(function (item) { return item && item.classId; });
+   if (asgnUpdates.length) {
+     var allAsgns = {};
+     try { allAsgns = JSON.parse(localStorage.getItem('prism_teacher_assignments') || '{}'); } catch (e) { allAsgns = {}; }
+     asgnUpdates.forEach(function (item) {
+       var prev = allAsgns[item.classId] || [];
+       var prevById = {};
+       (prev || []).forEach(function (a) { if (a && a.id != null) prevById[String(a.id)] = a; });
+       allAsgns[item.classId] = item.rows.map(function (a) {
+         var old = prevById[String(a.id)] || {};
+         return Object.assign({}, old, {
+           id: a.id,
+           title: a.title || old.title || '',
+           due: a.due_date || a.due || old.due || '',
+           due_date: a.due_date || a.due || old.due_date || '',
+           due_time: a.due_time || old.due_time || '',
+           pts: a.points || a.pts || old.pts || 0,
+           points: a.points || a.pts || old.points || 0,
+           type: a.type || old.type || 'assignment'
+         });
+       });
+     });
+     try { localStorage.setItem('prism_teacher_assignments', JSON.stringify(allAsgns)); } catch (e) {}
+   }
  } else if (role === 'teacher') {
    const mine = await PrismClasses.getMyClasses();
    let totalStu = 0;
@@ -214,6 +288,7 @@ window.addEventListener('DOMContentLoaded', async () => {
  paintProfilePage(profile);
  if (typeof initSidebar === 'function') initSidebar('home');
  syncProfileClasses(user).then(function () {
+   renderHero(profile);
    renderSubjectProgress();
    renderQuizStatus();
    renderAssignments();
@@ -250,7 +325,7 @@ function renderHero(profile) {
     standingEl.style.background = 'rgba(245,158,11,.25)';
     standingEl.style.color = '#fcd34d';
   } else {
-    var overdueCount = ALL_CLASSWORK.filter(function(cc){ return cc.status === 'overdue'; }).length;
+    var overdueCount = profileMissingCount();
     if (overdueCount === 0) { standingEl.textContent = 'Good Standing'; standingEl.style.background = 'rgba(16,185,129,.25)'; standingEl.style.color = '#6ee7b7'; }
     else if (overdueCount <= 2) { standingEl.textContent = 'At Risk'; standingEl.style.background = 'rgba(245,158,11,.25)'; standingEl.style.color = '#fcd34d'; }
     else { standingEl.textContent = 'Needs Attention'; standingEl.style.background = 'rgba(239,68,68,.25)'; standingEl.style.color = '#fca5a5'; }
@@ -259,9 +334,8 @@ function renderHero(profile) {
  // Hero stats
  const scores = JSON.parse(localStorage.getItem('prism_quiz_scores_' + (sessionStorage.getItem('prism_user_id')||'student')) || '{}');
  const completed = Object.keys(scores).length;
+ const overdue = profileMissingCount();
  const pending = ALL_CLASSWORK.filter(c => c.status === 'pending').length;
- const overdue = ALL_CLASSWORK.filter(c => c.status === 'overdue').length;
- const classes = SUBJECT_LIST.length;
 
    var role2 = sessionStorage.getItem('prism_role') || 'student';
   var uid2  = sessionStorage.getItem('prism_user_id') || '';
@@ -288,8 +362,9 @@ function renderHero(profile) {
       '<div class="hero-stat"><div class="hs-val">'+adT+'</div><div class="hs-lbl">Teachers</div></div>'+
       '<div class="hero-stat"><div class="hs-val">'+adS+'</div><div class="hs-lbl">Students</div></div>';
   } else {
+    SUBJECT_LIST = getSubjectList();
     heroEl.innerHTML =
-      '<div class="hero-stat"><div class="hs-val">'+classes+'</div><div class="hs-lbl">Subjects</div></div>'+
+      '<div class="hero-stat"><div class="hs-val">'+SUBJECT_LIST.length+'</div><div class="hs-lbl">Subjects</div></div>'+
       '<div class="hero-stat"><div class="hs-val">'+completed+'</div><div class="hs-lbl">Quizzes Done</div></div>'+
       '<div class="hero-stat"><div class="hs-val">'+pending+'</div><div class="hs-lbl">Pending Tasks</div></div>'+
       '<div class="hero-stat"><div class="hs-val"'+(overdue?' style="color:#fca5a5"':'')+'>'+overdue+'</div><div class="hs-lbl">Overdue</div></div>';

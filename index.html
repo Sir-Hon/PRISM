@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM — Student Dashboard</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=47"/>
+  <link rel="stylesheet" href="portal.css?v=48"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
@@ -125,9 +125,9 @@
     }
     .class-view-banner .class-view-back:hover { background:rgba(0,0,0,.48); color:#fff; }
     .class-view-banner::before { display:none; }
-    .class-view-banner-content { position:relative; color:white; }
-    .class-view-name   { font-family:'DM Sans',sans-serif; font-size:1.55rem; font-weight:700; line-height:1.2; }
-    .class-view-teacher{ font-size:.95rem; opacity:.85; margin-top:.3rem; }
+    .class-view-banner-content { position:relative; color:white; max-width:calc(100% - 8.5rem); min-width:0; }
+    .class-view-name   { font-family:'DM Sans',sans-serif; font-size:1.55rem; font-weight:700; line-height:1.2; text-shadow:0 1px 2px rgba(0,0,0,.72); }
+    .class-view-teacher{ font-size:.95rem; opacity:.95; margin-top:.3rem; text-shadow:0 1px 2px rgba(0,0,0,.72); }
     .class-view-code   { 
       position:absolute; right:2rem; bottom:1.5rem;
       background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.3);
@@ -350,6 +350,24 @@
       .people-row { align-items:flex-start; }
       .join-bar { flex-wrap:wrap; }
       .join-input { min-width: 0; width: 100%; }
+      .stream-post { padding:.85rem .8rem; }
+      .student-mat-acc > summary,
+      .student-asgn-acc > summary { flex-wrap:wrap; align-items:flex-start; gap:.55rem .7rem; }
+      .student-mat-acc > summary .mat-info,
+      .student-asgn-acc > summary .mat-info { flex:1 1 calc(100% - 3.4rem); min-width:0; }
+      .mat-title, .mat-meta, .post-author, .post-date, .class-view-name, .class-view-teacher { overflow-wrap:anywhere; }
+      .asgn-score { margin-left:0; }
+      .asgn-score b { font-size:1.15rem; }
+      .student-mat-acc > summary::after,
+      .student-asgn-acc > summary::after { margin-left:auto; }
+      .post-header, .quiz-item, .asgn-item, .mat-item { align-items:flex-start; }
+      .post-meta, .quiz-item-info, .asgn-info { min-width:0; flex:1 1 auto; }
+      .class-view-banner-content { min-width:0; max-width:100%; }
+      .class-view-body { padding:.9rem .7rem 1.4rem; }
+      .work-row { align-items:flex-start; }
+      .people-name, .people-meta, .work-row .mat-title { overflow-wrap:anywhere; }
+      .gc-attach-card { flex-wrap:wrap; }
+      .gc-attach-preview { width:72px; }
     }
     .empty-state { text-align:center; padding:2rem; color:#9ca3af; font-size:.9rem; }
     .panel-card { background:#fff; border-radius:18px; padding:1.4rem; box-shadow:0 4px 24px rgba(124,58,237,.10); border:1px solid rgba(124,58,237,.08); }
@@ -368,7 +386,7 @@
       </style>
 </head>
 <body>
-<script src="api.js?v=65"></script>
+<script src="api.js?v=67"></script>
 <script src="script.js?v=24"></script>
 <script src="portal-sidebar.js?v=40"></script>
 <div class="topbar">
@@ -424,6 +442,6 @@
 
 
 
-<script src="pages/index.js?v=61"></script>
+<script src="pages/index.js?v=62"></script>
 </body>
 </html>

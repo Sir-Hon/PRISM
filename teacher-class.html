@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM - Subject workspace</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=47"/>
+  <link rel="stylesheet" href="portal.css?v=48"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     :root { --t:#10b981; --t-dark:#059669; --t-light:#d1fae5; --t-mid:#6ee7b7; }
@@ -296,7 +296,7 @@
     .cw-ico { width:36px; height:36px; border-radius:50%; border:1px solid #dadce0; display:flex; align-items:center; justify-content:center; color:#5f6368; flex-shrink:0; background:#fff; }
     .cw-ico.assignment { color:#be185d; border-color:#fbcfe8; }
     .cw-title { flex:1; min-width:0; font-size:.95rem; color:#202124; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .cw-date { color:#5f6368; font-size:.82rem; white-space:nowrap; }
+    .cw-date { color:#5f6368; font-size:.82rem; white-space:nowrap; flex-shrink:0; }
     .cw-body { padding:0 1.1rem 1rem 4.2rem; color:#3c4043; font-size:.88rem; }
     .cw-body .cw-actions { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.55rem; }
     .cw-empty { text-align:center; padding:2.2rem 1rem; color:#6b7280; font-size:.92rem; }
@@ -394,7 +394,9 @@
     .people-row { display:flex; align-items:center; gap:.75rem; background:#fff; border:1px solid color-mix(in srgb, var(--t, #7c3aed) 28%, #fff); border-radius:12px; padding:.7rem .9rem; margin-bottom:.45rem; }
     .people-av { width:36px; height:36px; border-radius:50%; object-fit:cover; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; font-weight:800; color:#fff; font-size:.85rem; background:var(--t, #7c3aed); }
     .people-main { min-width:0; }
-    .people-name { font-weight:700; color:#16132b; font-size:.92rem; }
+    .people-main { min-width:0; flex:1; }
+    .people-name { font-weight:700; color:#16132b; font-size:.92rem; overflow-wrap:anywhere; }
+    .people-meta { overflow-wrap:anywhere; }
     .people-meta { font-size:.75rem; color:#6b7280; margin-top:.1rem; }
     .sheet-bar label { font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#9ca3af; flex-shrink:0; }
     .sheet-bar select { border:1.5px solid #d1fae5; border-radius:10px; padding:.5rem .7rem; font-family:'DM Sans',sans-serif; font-size:.9rem; min-width:0; width:0; flex:1 1 auto; max-width:100%; background:#fff; color:#16132b; }
@@ -629,7 +631,7 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=65"></script>
+<script src="api.js?v=67"></script>
 <script src="script.js?v=24"></script>
 <script src="portal-sidebar.js?v=40"></script>
 <div class="topbar tc-topbar">
@@ -914,7 +916,7 @@
   </main>
 </div>
 
-<script src="pages/teacher-class.js?v=61"></script>
+<script src="pages/teacher-class.js?v=62"></script>
 <script src="pages/quizgrades.js?v=18"></script>
 <script src="pages/sheets.js?v=16"></script>
 </body>

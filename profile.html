@@ -8,7 +8,7 @@
  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
  <title>PRISM My Profile</title>
  <link rel="icon" type="image/png" href="Prismcrys.png"/>
- <link rel="stylesheet" href="portal.css?v=47"/>
+ <link rel="stylesheet" href="portal.css?v=48"/>
  <script src="portal-mobile.js?v=4" defer></script>
  <style>
  @keyframes fadeUp { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:translateY(0)} }
@@ -141,6 +141,13 @@
  .profile-avatar { width: 84px; height: 84px; font-size: 2rem; }
  .profile-name { font-size: 1.45rem; }
  .hero-stats { gap: 1rem; }
+ .profile-info { min-width: 0; padding-right: 3.2rem; }
+ .qz-row, .asgn-row, .subject-label-row { min-width: 0; align-items: flex-start; }
+ .qz-info, .asgn-info { min-width: 0; flex: 1 1 auto; }
+ .subject-name-dot { min-width: 0; flex: 1; }
+ .subject-pct { flex-shrink: 0; }
+ .info-value, .asgn-title, .qz-name, .subject-name-dot { overflow-wrap: anywhere; }
+ .p-card-body { padding: 1rem; }
  }
 
  /* CARDS */
@@ -367,7 +374,7 @@
  </style>
 </head>
 <body>
-<script src="api.js?v=65"></script>
+<script src="api.js?v=67"></script>
 <script src="script.js?v=24"></script>
 <script src="portal-sidebar.js?v=40"></script>
 <!-- TOPBAR -->
@@ -550,6 +557,6 @@
  </div>
 </div>
 
-<script src="pages/profile.js?v=21"></script>
+<script src="pages/profile.js?v=24"></script>
 </body>
 </html>

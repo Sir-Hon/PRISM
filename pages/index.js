@@ -68,20 +68,28 @@ function getTeacherProfile(teacherId) {
   var profile  = JSON.parse(localStorage.getItem('prism_profile_'+teacherId)||'{}');
   var accounts = JSON.parse(localStorage.getItem('prism_accounts')||'[]');
   var account  = accounts.find(function(a){ return a.id===teacherId; }) || {};
-  return { name: profile.name || account.name || teacherId, avatar: profile.avatar || null };
+  return { id: teacherId, name: profile.name || account.name || teacherId, avatar: profile.avatar || null, has_avatar: 1 };
+}
+function teacherChipPhoto(teacherId) {
+  var p = getTeacherProfile(teacherId);
+  var src = typeof prismPersonAvatarSrc === 'function' ? prismPersonAvatarSrc(p) : '';
+  if (!src && teacherId && typeof prismApiRootPrefix === 'function') {
+    src = prismApiRootPrefix() + '/profile.php?action=avatar&user_id=' + encodeURIComponent(teacherId);
+  }
+  return { name: p.name || 'Teacher', src: src, initial: String(p.name || 'T').charAt(0).toUpperCase() };
 }
 function buildTeacherChip(teacherId) {
-  var p = getTeacherProfile(teacherId);
-  var av = p.avatar
-    ? '<img src="'+p.avatar+'" style="width:26px;height:26px;border-radius:50%;object-fit:cover;flex-shrink:0;"/>'
-    : '<div style="width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#10b981,#6ee7b7);display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:800;color:white;flex-shrink:0;">'+p.name.charAt(0).toUpperCase()+'</div>';
+  var p = teacherChipPhoto(teacherId);
+  var av = p.src
+    ? '<img src="'+p.src+'" data-av-fallback="'+p.initial+'" style="width:26px;height:26px;border-radius:50%;object-fit:cover;flex-shrink:0;"/>'
+    : '<div style="width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#10b981,#6ee7b7);display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:800;color:white;flex-shrink:0;">'+p.initial+'</div>';
   return av+'<span style="font-size:.82rem;color:#6b7280;">'+p.name+'</span>';
 }
 function buildTeacherChipInline(teacherId) {
-  var p = getTeacherProfile(teacherId);
-  var av = p.avatar
-    ? '<img src="'+p.avatar+'" style="width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:.35rem;"/>'
-    : '<span style="display:inline-flex;width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,#10b981,#6ee7b7);align-items:center;justify-content:center;font-size:.62rem;font-weight:800;color:white;vertical-align:middle;margin-right:.35rem;">'+p.name.charAt(0).toUpperCase()+'</span>';
+  var p = teacherChipPhoto(teacherId);
+  var av = p.src
+    ? '<img src="'+p.src+'" data-av-fallback="'+p.initial+'" style="width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:.35rem;"/>'
+    : '<span style="display:inline-flex;width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,#10b981,#6ee7b7);align-items:center;justify-content:center;font-size:.62rem;font-weight:800;color:white;vertical-align:middle;margin-right:.35rem;">'+p.initial+'</span>';
   return av + p.name;
 }
 
@@ -166,9 +174,9 @@ window.addEventListener('DOMContentLoaded', async function() {
     } catch (eCache) {}
   }
   var dashJob = loadClassDataFromAPI().then(function () {
-    if (!document.getElementById('class-view-overlay')) renderClasses();
-    renderStats();
-    renderActivity();
+      if (!document.getElementById('class-view-overlay')) renderClasses();
+      renderStats();
+      renderActivity();
   }).catch(function (loadErr) { console.warn('loadClassDataFromAPI failed:', loadErr); });
   if (window.__prismDashSettle) { try { await window.__prismDashSettle; } catch (eSettle) {} }
       if (typeof initSidebar === 'function') initSidebar('home');
@@ -326,64 +334,64 @@ async function syncStudentClassContent(classId, opts) {
   }
   function storePosts(postsList) {
     if (!postsList) return;
-    var allPosts = JSON.parse(localStorage.getItem('prism_teacher_posts') || '[]').filter(function(p) { return String(p.classId || p.class_id) !== cid; });
-    postsList.forEach(function(p) {
-      p.classId = p.class_id || p.classId;
-      p.quizId = p.quiz_id || p.quizId;
-      p.date = p.created_at || p.date || new Date().toISOString();
-      allPosts.push(p);
-    });
-    localStorage.setItem('prism_teacher_posts', JSON.stringify(allPosts));
-  }
+      var allPosts = JSON.parse(localStorage.getItem('prism_teacher_posts') || '[]').filter(function(p) { return String(p.classId || p.class_id) !== cid; });
+      postsList.forEach(function(p) {
+        p.classId = p.class_id || p.classId;
+        p.quizId = p.quiz_id || p.quizId;
+        p.date = p.created_at || p.date || new Date().toISOString();
+        allPosts.push(p);
+      });
+      localStorage.setItem('prism_teacher_posts', JSON.stringify(allPosts));
+    }
   function storeQuizzes(qzList) {
     if (!qzList) return;
     var storedQz = JSON.parse(localStorage.getItem('prism_teacher_quizzes') || '[]');
     var prevQuiz = {};
     storedQz.forEach(function (row) { prevQuiz[String(row.id)] = row; });
     var allQz = storedQz.filter(function(q) { return String(q.classId || q.class_id) !== cid; });
-    qzList.forEach(function(q) {
+      qzList.forEach(function(q) {
       var prev = prevQuiz[String(q.id)];
-      var qs = q.questions;
+        var qs = q.questions;
       if (qs == null && prev) qs = prev.questions;
-      if (typeof qs === 'string') { try { qs = JSON.parse(qs || '[]'); } catch (x) { qs = []; } }
-      allQz.push({
-        id: q.id,
-        classId: q.class_id || cid,
-        teacherId: q.teacher_id,
-        title: q.title,
-        type: q.type || 'quiz',
-        published: !!+q.published,
-        due: q.due_date || q.due || '',
-        due_time: q.due_time || '',
-        time: parseInt(q.time_limit, 10) || 0,
-        attempts: parseInt(q.attempts, 10) || 1,
-        totalPoints: parseInt(q.total_points, 10) || 0,
-        questions: qs || [],
+        if (typeof qs === 'string') { try { qs = JSON.parse(qs || '[]'); } catch (x) { qs = []; } }
+        allQz.push({
+          id: q.id,
+          classId: q.class_id || cid,
+          teacherId: q.teacher_id,
+          title: q.title,
+          type: q.type || 'quiz',
+          published: !!+q.published,
+          due: q.due_date || q.due || '',
+          due_time: q.due_time || '',
+          time: parseInt(q.time_limit, 10) || 0,
+          attempts: parseInt(q.attempts, 10) || 1,
+          totalPoints: parseInt(q.total_points, 10) || 0,
+          questions: qs || [],
         allowSkip: !!(+q.allow_skip || q.allowSkip),
         closed: q.closed,
         reopen_json: q.reopen_json || null,
+        });
       });
-    });
-    localStorage.setItem('prism_teacher_quizzes', JSON.stringify(allQz));
-  }
+      localStorage.setItem('prism_teacher_quizzes', JSON.stringify(allQz));
+    }
   function storeMaterials(matsList) {
     if (!matsList) return;
-    var allMats = JSON.parse(localStorage.getItem('prism_teacher_materials') || '{}');
+      var allMats = JSON.parse(localStorage.getItem('prism_teacher_materials') || '{}');
     allMats[cid] = matsList.map(function(m) { return slimStoredMaterial(Object.assign({}, m, { desc: m.description || m.desc || '' })); });
-    localStorage.setItem('prism_teacher_materials', JSON.stringify(allMats));
-  }
+      localStorage.setItem('prism_teacher_materials', JSON.stringify(allMats));
+    }
   function storeAssignments(asgnList) {
     if (!asgnList) return;
-    var allAsgns = JSON.parse(localStorage.getItem('prism_teacher_assignments') || '{}');
-    allAsgns[cid] = asgnList.map(function(a) {
-      return normalizeAssignmentForUI(Object.assign({}, a, {
-        due: a.due_date || a.due || '',
+      var allAsgns = JSON.parse(localStorage.getItem('prism_teacher_assignments') || '{}');
+      allAsgns[cid] = asgnList.map(function(a) {
+        return normalizeAssignmentForUI(Object.assign({}, a, {
+          due: a.due_date || a.due || '',
         due_time: a.due_time || '',
-        pts: a.points || a.pts || 0,
-      }));
-    });
-    localStorage.setItem('prism_teacher_assignments', JSON.stringify(allAsgns));
-  }
+          pts: a.points || a.pts || 0,
+        }));
+      });
+      localStorage.setItem('prism_teacher_assignments', JSON.stringify(allAsgns));
+    }
   function postsCall() {
     return (typeof PrismPosts !== 'undefined' && PrismPosts.get) ? PrismPosts.get(cid) : Promise.reject(new Error('no posts api'));
   }
@@ -744,8 +752,8 @@ async function openClassDetail(classId, teacherId, subject, color) {
   var gen = ++__openClassGen;
   setTimeout(function () {
     syncStudentClassContent(classId, { paint: true }).then(function () {
-      if (gen !== __openClassGen) return;
-      refreshOpenClassPanel();
+  if (gen !== __openClassGen) return;
+  refreshOpenClassPanel();
     }).catch(function () { /* keep the class that is already on screen */ });
   }, 0);
 }
@@ -803,21 +811,20 @@ function buildPanel(tab, classId) {
 var peopleCache = {};
 var peopleReq = 0;
 
-function peopleAvatarSrc(raw) {
-  if (typeof prismSafeAvatarUrl === 'function') return prismSafeAvatarUrl(raw);
-  var s = String(raw || '').trim();
-  if (!s) return '';
-  if (/^data:image\//i.test(s)) return s;
-  if (/^https?:\/\//i.test(s)) return s;
-  if (s.charAt(0) === '/' || s.indexOf('uploads/') === 0) return s;
+function peopleAvatarSrc(person) {
+  if (person && typeof person === 'object') {
+    return typeof prismPersonAvatarSrc === 'function' ? prismPersonAvatarSrc(person) : '';
+  }
+  if (typeof prismSafeAvatarUrl === 'function') return prismSafeAvatarUrl(person);
   return '';
 }
 
 function peopleAvatarHtml(person, tone) {
-  var src = peopleAvatarSrc(person && person.avatar);
-  if (src) return '<img class="people-av" src="' + prismEscAttr(src) + '" alt="">';
   var name = String((person && person.name) || '?').trim();
-  return '<span class="people-av ' + tone + '">' + prismEscHtml((name.charAt(0) || '?').toUpperCase()) + '</span>';
+  var initial = (name.charAt(0) || '?').toUpperCase();
+  var src = peopleAvatarSrc(person);
+  if (src) return '<img class="people-av ' + tone + '" src="' + prismEscAttr(src) + '" alt="" data-av-fallback="' + prismEscAttr(initial) + '">';
+  return '<span class="people-av ' + tone + '">' + prismEscHtml(initial) + '</span>';
 }
 
 function classTeacherFallback(classId) {
