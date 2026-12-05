@@ -1348,11 +1348,17 @@ if ($action === 'teacher_notices') {
     if (!prism_ensure_work_notices($db)) ok(['notices' => []]);
     if ($role === 'student') {
         if (!prism_table_has_column($db, 'work_notices', 'audience')) ok(['notices' => []]);
+        $week = (string) ($_GET['week'] ?? '') === '1';
+        $since = $week ? ' AND n.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)' : '';
+        $limit = $week ? 200 : 40;
         $mine = $db->prepare(
-            'SELECT id, class_id, kind, ref_id, title, subject, detail, created_at, seen
-             FROM work_notices
-             WHERE student_id = ? AND audience = \'student\'
-             ORDER BY created_at DESC LIMIT 40'
+            'SELECT n.id, n.class_id, n.kind, n.ref_id, n.title, n.subject, n.detail, n.created_at, n.seen,
+                    CASE WHEN q.id IS NOT NULL THEN \'quiz\' WHEN a.id IS NOT NULL THEN \'assignment\' ELSE \'\' END AS work_kind
+             FROM work_notices n
+             LEFT JOIN quizzes q ON n.kind = \'graded\' AND q.id = n.ref_id
+             LEFT JOIN assignments a ON n.kind = \'graded\' AND a.id = n.ref_id
+             WHERE n.student_id = ? AND n.audience = \'student\'' . $since . '
+             ORDER BY n.created_at DESC LIMIT ' . $limit
         );
         $mine->execute([$user['id']]);
         $notices = [];
@@ -1365,6 +1371,7 @@ if ($action === 'teacher_notices') {
                 'title' => (string) $row['title'],
                 'subject' => (string) $row['subject'],
                 'detail' => (string) ($row['detail'] ?? ''),
+                'work_kind' => (string) ($row['work_kind'] ?? ''),
                 'created_at' => (string) $row['created_at'],
                 'seen' => (string) ($row['seen'] ?? '0') === '1' ? 1 : 0,
             ];
@@ -1374,6 +1381,9 @@ if ($action === 'teacher_notices') {
     $scoreCol = prism_table_has_column($db, 'submissions', 'score');
     $itemCol = prism_table_has_column($db, 'quiz_scores', 'item_scores');
     $hasAudience = prism_table_has_column($db, 'work_notices', 'audience');
+    $week = (string) ($_GET['week'] ?? '') === '1';
+    $since = $week ? ' AND n.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)' : '';
+    $sqlLimit = $week ? 200 : 80;
     $sql = 'SELECT n.id, n.class_id, n.student_id, n.kind, n.ref_id, n.title, n.student_name, n.subject, n.needs_grade, n.created_at, n.seen'
         . ($hasAudience ? ', n.audience' : '')
         . ($scoreCol ? ', s.score AS asgn_score, s.student_id AS asgn_student' : ', NULL AS asgn_score, s.student_id AS asgn_student')
@@ -1381,7 +1391,7 @@ if ($action === 'teacher_notices') {
         . ' FROM work_notices n'
         . ' LEFT JOIN submissions s ON n.kind = \'assignment\' AND s.assignment_id = n.ref_id AND s.student_id = n.student_id'
         . ' LEFT JOIN quiz_scores q ON n.kind = \'quiz\' AND q.quiz_id = n.ref_id AND q.student_id = n.student_id'
-        . ' WHERE n.teacher_id = ? ORDER BY n.created_at DESC LIMIT 80';
+        . ' WHERE n.teacher_id = ?' . $since . ' ORDER BY n.created_at DESC LIMIT ' . $sqlLimit;
     try {
         $stmt = $db->prepare($sql);
         $stmt->execute([$user['id']]);
@@ -1411,12 +1421,13 @@ if ($action === 'teacher_notices') {
             'kind' => $kind,
             'ref_id' => (string) $row['ref_id'],
             'title' => (string) $row['title'],
+            'student_id' => (string) ($row['student_id'] ?? ''),
             'student_name' => (string) $row['student_name'],
             'subject' => (string) $row['subject'],
             'created_at' => (string) $row['created_at'],
             'seen' => $read ? 1 : 0,
         ];
-        if (count($notices) >= 40) break;
+        if (count($notices) >= ($week ? 200 : 40)) break;
     }
     ok(['notices' => $notices]);
 }

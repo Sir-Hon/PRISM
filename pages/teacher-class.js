@@ -422,6 +422,9 @@ async function initTeacherClassPage() {
   if (openTab) {
     var tabBtn = document.querySelector('#class-content > .sub-tabs > .sub-tab[data-sub="' + openTab + '"]');
     if (tabBtn) switchSub(openTab, tabBtn);
+    if (openTab === 'grades' && params.get('item') && typeof QG_focusNotice === 'function') {
+      QG_focusNotice(params.get('item'), params.get('student') || '');
+    }
   }
 }
 
@@ -498,7 +501,7 @@ function paintSectionCards(host, onPick, emptyText) {
     card.className = 'gc-card gc-card-edit';
     card.innerHTML = '<div class="gc-card-top"><div class="gc-card-title"></div></div><div class="gc-card-body"><div class="gc-meta"></div></div>';
     var top = card.querySelector('.gc-card-top');
-    top.style.background = color;
+    top.style.background = typeof prismPatternFill === 'function' ? prismPatternFill(color, String(activeClassId || '') + ':' + sec) : color;
     card.querySelector('.gc-card-title').textContent = sec || 'No section';
     card.querySelector('.gc-meta').textContent = people.length + (people.length === 1 ? ' student' : ' students');
     if (typeof prismBannerMount === 'function') {

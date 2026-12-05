@@ -196,7 +196,13 @@ function prism_push_grade_alert(array &$alerts, string $id, string $subject, str
     if (count($alerts) >= 12) return;
     $classId = trim($classId);
     $href = 'index.html';
-    if ($classId !== '') {
+    if (strpos($id, 'quiz:') === 0) {
+        $href = 'quizzes.html?quiz=' . rawurlencode(substr($id, 5));
+    } elseif ($id === 'gwa') {
+        $href = 'status.html';
+    } elseif ((strpos($id, 'score:') === 0 || strpos($id, 'exam:') === 0) && $classId !== '') {
+        $href = 'status.html?class=' . rawurlencode($classId) . '&tab=assessment';
+    } elseif ($classId !== '') {
         $href = 'index.html?class=' . rawurlencode($classId) . '&tab=work';
     }
     $alerts[] = [
@@ -214,6 +220,24 @@ function prism_percent_to_point(float $pct): float {
     if ($pct >= 100) return 1.0;
     if ($pct <= 50) return 5.0;
     return round(1 + (100 - $pct) * 0.08, 2);
+}
+
+function prism_student_took_exam(PDO $db, string $classId, string $studentId): bool {
+    if ($classId === '' || $studentId === '') return false;
+    try {
+        $stmt = $db->prepare(
+            'SELECT 1
+             FROM quiz_scores qs
+             JOIN quizzes q ON q.id = qs.quiz_id
+             WHERE qs.student_id = ? AND q.class_id = ? AND q.type = ?
+             LIMIT 1'
+        );
+        $stmt->execute([$studentId, $classId, 'exam']);
+        return (bool) $stmt->fetchColumn();
+    } catch (PDOException $e) {
+        error_log('grade alert exam check: ' . $e->getMessage());
+        return false;
+    }
 }
 
 function prism_subject_grade_alerts(PDO $db, string $studentId): array {
@@ -256,6 +280,7 @@ function prism_subject_grade_alerts(PDO $db, string $studentId): array {
             'units' => $units > 0 ? $units : 0.0,
         ];
         $classId = (string) ($row['class_id'] ?? '');
+        $tookExam = prism_student_took_exam($db, $classId, $studentId);
         foreach ($quarters as $qi => $quarter) {
             if (!is_array($quarter)) continue;
             foreach ($tables as $table) {
@@ -282,7 +307,7 @@ function prism_subject_grade_alerts(PDO $db, string $studentId): array {
                 }
             }
             $examPct = prism_sheet_exam($quarter);
-            if ($examPct !== null && $examPct < $pass) {
+            if ($tookExam && $examPct !== null && $examPct < $pass) {
                 prism_push_grade_alert(
                     $scoreAlerts,
                     'exam:' . $classId . ':' . $qi,
@@ -671,11 +696,23 @@ function prism_cor_official_name(string $name): string {
     return strtoupper($last . ', ' . implode(' ', $parts));
 }
 
+function prism_cor_can_change(PDO $db, array $user): void {
+    if (($user['role'] ?? '') !== 'admin') fail('Forbidden', 403);
+    if (prism_is_superadmin_id((string) ($user['id'] ?? ''))) return;
+    $perms = prism_admin_permissions($db, (string) $user['id']);
+    foreach (['cor.send', 'cor.view', 'cor.edit', 'cor.delete', 'cor'] as $key) {
+        if (!empty($perms[$key])) return;
+    }
+    fail('You do not have access to that feature', 403);
+}
+
 if ($method === 'POST' && $action === 'send_cor') {
     if ($user['role'] !== 'admin') fail('Forbidden', 403);
     require_once __DIR__ . '/security_lib.php';
-    prism_require_fine($db, $user, 'cor.send');
     $b = getBody();
+    $editId = (int) ($b['id'] ?? 0);
+    if ($editId > 0) prism_cor_can_change($db, $user);
+    else prism_require_fine($db, $user, 'cor.send');
     $ids = [];
     if (is_array($b['student_ids'] ?? null)) {
         foreach ($b['student_ids'] as $rawId) {
@@ -741,6 +778,34 @@ if ($method === 'POST' && $action === 'send_cor') {
         'subjects' => $subjects,
         'fees' => $fees,
     ];
+    if ($editId > 0) {
+        if (count($students) !== 1) fail('Edit one certificate at a time');
+        $student = $students[0];
+        $payload = $shared;
+        $payload['studentId'] = $student['id'];
+        $payload['studentName'] = $customName !== '' ? $customName : prism_cor_official_name((string) $student['name']);
+        if ($payload['studentName'] === '') $payload['studentName'] = $student['name'];
+        $json = json_encode($payload, JSON_UNESCAPED_UNICODE);
+        if ($json === false) fail('Could not save the certificate');
+        $exists = $db->prepare('SELECT id FROM student_cors WHERE id = ?');
+        $exists->execute([$editId]);
+        if (!$exists->fetch()) fail('Certificate not found', 404);
+        $upd = $db->prepare(
+            'UPDATE student_cors
+             SET student_id = ?, school_year = ?, semester = ?, label = ?, payload = ?, sent_by = ?, sent_at = CURRENT_TIMESTAMP
+             WHERE id = ?'
+        );
+        try {
+            $upd->execute([$student['id'], $schoolYear, $semester, $label, $json, $user['id'], $editId]);
+        } catch (PDOException $e) {
+            if (stripos($e->getMessage(), 'Duplicate') !== false) {
+                fail('That student already has a certificate for this term');
+            }
+            error_log('PRISM update cor: ' . $e->getMessage());
+            fail('Could not save the certificate');
+        }
+        ok(['count' => 1, 'label' => $label, 'id' => $editId]);
+    }
     $stmt = $db->prepare(
         'INSERT INTO student_cors (student_id, school_year, semester, label, payload, sent_by)
          VALUES (?, ?, ?, ?, ?, ?)
@@ -769,7 +834,7 @@ if ($method === 'POST' && $action === 'send_cor') {
 if ($method === 'POST' && $action === 'delete_cor') {
     if ($user['role'] !== 'admin') fail('Forbidden', 403);
     require_once __DIR__ . '/security_lib.php';
-    prism_require_fine($db, $user, 'cor.send');
+    prism_cor_can_change($db, $user);
     $b = getBody();
     $id = (int) ($b['id'] ?? 0);
     if ($id <= 0) fail('Missing certificate');

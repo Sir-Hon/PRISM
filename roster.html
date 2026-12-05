@@ -8,18 +8,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM — Roster</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=48"/>
+  <link rel="stylesheet" href="portal.css?v=52"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     :root { --a:#f59e0b; --a-dark:#d97706; --a-light:#fef3c7; }
-
-    .admin-hero {
-      border-radius:12px; padding:1.6rem 1.85rem; margin-bottom:1.5rem;
-      background:#1c1300; color:#fff; position:relative;
-    }
-    .admin-hero-label { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.12em; color:#fcd34d; margin-bottom:.35rem; }
-    .admin-hero h1 { font-family:'DM Sans',sans-serif; font-size:1.7rem; font-weight:700; margin:0; }
-    .admin-hero p { font-size:.95rem; color:rgba(255,255,255,.78); margin:.55rem 0 0; }
 
     .page-tabs { display:flex; gap:.35rem; background:#fff; border-radius:14px; padding:.4rem; box-shadow:0 4px 24px rgba(245,158,11,.10); width:fit-content; margin-bottom:1.4rem; border:1px solid rgba(245,158,11,.12); }
     .page-tab { padding:.6rem 1.35rem; border-radius:10px; font-size:.92rem; font-weight:700; cursor:pointer; border:none; background:none; color:#6b7280; font-family:'DM Sans',sans-serif; }
@@ -118,9 +110,9 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=68"></script>
-<script src="script.js?v=24"></script>
-<script src="portal-sidebar.js?v=40"></script>
+<script src="api.js?v=70"></script>
+<script src="script.js?v=25"></script>
+<script src="portal-sidebar.js?v=42"></script>
 <div class="topbar">
   <a class="topbar-logo" href="admin.html"><div class="topbar-logo-gem"><img src="Prismcrys.png" style="width:100%;height:100%;object-fit:contain;display:block;" alt="PRISM"/></div>PRISM</a>
   <div class="topbar-spacer"></div>
@@ -143,10 +135,9 @@
 
   <main class="main-content">
     <div id="roster-home">
-      <div class="admin-hero">
-        <div class="admin-hero-label">Admin</div>
+      <div class="page-header">
         <h1>Roster</h1>
-        <p>Create student, teacher, and administrator accounts here. They sign in with the password you set. Saved passwords stay encrypted.</p>
+        <p>Add, edit, and delete students, teachers, and administrators.</p>
       </div>
 
       <div class="page-tabs">

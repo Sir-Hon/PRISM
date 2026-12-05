@@ -329,8 +329,8 @@ function renderStatusList() {
     if (row.teacher_name) meta.push(row.teacher_name);
     card.querySelector('.gc-meta').textContent = meta.join(' · ');
     var top = card.querySelector('.gc-card-top');
-    if (typeof prismBannerApply === 'function') prismBannerApply(top, { color: color, image: cover });
-    else top.style.background = color;
+    if (cover && typeof prismBannerApply === 'function') prismBannerApply(top, { color: color, image: cover });
+    else top.style.background = typeof prismPatternFill === 'function' ? prismPatternFill(color, row.class_id) : color;
     list.appendChild(card);
   });
   list.querySelectorAll('.gc-card').forEach(function (btn) {
@@ -560,6 +560,13 @@ function statusFromJoined() {
 }
 
 async function loadStatus() {
+  try {
+    var params = new URLSearchParams(window.location.search);
+    var wantClass = params.get('class') || '';
+    var wantKind = params.get('tab') || '';
+    if (wantClass) statusSelected = wantClass;
+    if (wantKind === 'assessment' || wantKind === 'attendance') statusKind = wantKind;
+  } catch (e0) { /* the list still opens */ }
   var empty = document.getElementById('status-empty');
   var cached = statusFromJoined();
   if (cached.length) {

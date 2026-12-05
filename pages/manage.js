@@ -103,6 +103,7 @@ function secGroups(targetId) {
   var groups = {};
   Object.keys(catalog).forEach(function (key) {
     var item = catalog[key];
+    if (!item || typeof item !== 'object') return;
     var name = item.group || 'Access';
     if (!groups[name]) groups[name] = [];
     groups[name].push({ key: key, label: item.label || key });
@@ -138,28 +139,49 @@ function secRoleFine(roleId) {
 }
 
 function secSummary(fine) {
-  var catalog = secState.catalog || {};
-  var gates = {};
-  Object.keys(catalog).forEach(function (key) {
-    if (fine && fine[key]) gates[catalog[key].gate] = true;
-  });
-  var pages = ['Dashboard'];
-  if (gates.users) pages.push('Teachers and students');
-  if (gates.roster) pages.push('Roster');
-  if (gates.cor) pages.push('Certificates of registration');
-  if (gates.calendar) pages.push('Calendar');
-  if (gates.announcements) pages.push('Announcements');
-  if (gates.security) pages.push('Security');
   var body = document.getElementById('sec-summary-body');
-  if (body) body.textContent = pages.join(' · ');
+  if (!body) return;
+  var catalog = secState.catalog || {};
+  var gates = { dashboard: true };
+  Object.keys(catalog).forEach(function (key) {
+    var item = catalog[key];
+    if (!item || typeof item !== 'object' || !item.gate) return;
+    if (fine && (fine[key] || fine[item.gate])) gates[item.gate] = true;
+  });
+  ['users', 'roster', 'cor', 'calendar', 'announcements', 'security'].forEach(function (gate) {
+    if (fine && fine[gate]) gates[gate] = true;
+  });
+  var pages = [
+    ['dashboard', 'Dashboard'],
+    ['users', 'Teachers and students'],
+    ['roster', 'Roster'],
+    ['cor', 'Certificates of registration'],
+    ['calendar', 'Calendar'],
+    ['announcements', 'Announcements'],
+    ['security', 'Security']
+  ];
+  body.innerHTML = '<ul class="sec-open-list">' + pages.map(function (page) {
+    var on = !!gates[page[0]];
+    return '<li class="' + (on ? 'is-open' : 'is-closed') + '"><span>' + secEsc(page[1]) + '</span><em>' + (on ? 'Open' : 'Closed') + '</em></li>';
+  }).join('') + '</ul>';
 }
 
 function secSelectAdmin() {
   var select = document.getElementById('sec-admin');
-  var admin = (secState.admins || []).filter(function (row) { return row.id === select.value; })[0];
+  var admins = secState.admins || [];
+  var wanted = select ? String(select.value || '') : '';
+  var admin = admins.filter(function (row) { return String(row.id) === wanted; })[0];
+  if (!admin && admins.length && select) {
+    select.value = String(admins[0].id);
+    admin = admins[0];
+  }
   var meta = document.getElementById('sec-admin-meta');
   var rolePick = document.getElementById('sec-role');
-  if (!admin) return;
+  if (!admin) {
+    if (meta) meta.textContent = 'No administrators are on the roster yet.';
+    secSummary({});
+    return;
+  }
   if (admin.superadmin) {
     if (meta) meta.textContent = admin.name + ' is the superadmin and always has every permission.';
     if (rolePick) rolePick.disabled = true;
@@ -176,7 +198,8 @@ function secSelectAdmin() {
     document.getElementById('sec-save-access').disabled = false;
     secWrite('access', admin.fine || {});
   }
-  secSummary(secRead('access'));
+  var checked = secRead('access');
+  secSummary(Object.keys(checked).length ? checked : (admin.fine || {}));
 }
 
 async function loadSecurityModule() {

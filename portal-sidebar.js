@@ -207,12 +207,20 @@ function prismGradeAck(id) {
 }
 
 function prismGradeHref(row) {
+  var id = row && row.id != null ? String(row.id) : '';
   var classId = row && row.class_id != null ? String(row.class_id) : '';
-  if (!classId && row && row.id) {
-    var parts = String(row.id).split(':');
+  if (!classId && id) {
+    var parts = id.split(':');
     if ((parts[0] === 'score' || parts[0] === 'exam') && parts[1]) classId = parts[1];
   }
-  if (classId) return 'index.html?class=' + encodeURIComponent(classId) + '&tab=work';
+  if (id.indexOf('quiz:') === 0) return 'quizzes.html?quiz=' + encodeURIComponent(id.slice(5));
+  if (id === 'gwa') return 'status.html';
+  if (id.indexOf('score:') === 0 || id.indexOf('exam:') === 0) {
+    return classId ? ('status.html?class=' + encodeURIComponent(classId) + '&tab=assessment') : 'status.html';
+  }
+  if (id.indexOf('work:') === 0 || classId) {
+    return classId ? ('index.html?class=' + encodeURIComponent(classId) + '&tab=work') : 'index.html';
+  }
   return 'index.html';
 }
 
@@ -278,7 +286,7 @@ function prismLoadGradeAlerts(force) {
 
 function prismAnnFill(list, rows) {
   if (!rows.length) {
-    list.innerHTML = '<div class="topbar-ann-empty">No announcements yet.</div>';
+    list.innerHTML = '<div class="topbar-ann-empty">' + (window.__prismBellWeek ? 'Nothing from the past week.' : 'No announcements yet.') + '</div>';
     return;
   }
   var kinds = { alert: 'Alert', info: 'Info', portal: 'General' };
@@ -308,14 +316,37 @@ function prismWorkWhen(row) {
   return at.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
+function prismWorkHref(row) {
+  var student = prismBellRole() === 'student';
+  var classId = row && row.class_id ? String(row.class_id) : '';
+  var ref = row && row.ref_id ? String(row.ref_id) : '';
+  var kind = String((row && row.kind) || '');
+  var work = String((row && row.work_kind) || '');
+  if (student) {
+    if (kind === 'quiz' || work === 'quiz') {
+      return ref ? ('quizzes.html?quiz=' + encodeURIComponent(ref)) : 'quizzes.html';
+    }
+    return classId ? ('index.html?class=' + encodeURIComponent(classId) + '&tab=work') : 'index.html';
+  }
+  if (kind === 'quiz' || kind === 'assignment') {
+    var href = 'teacher-class.html?class=' + encodeURIComponent(classId) + '&tab=grades&item=' + encodeURIComponent(ref);
+    if (row && row.student_id) href += '&student=' + encodeURIComponent(row.student_id);
+    return href;
+  }
+  return 'teacher-class.html?class=' + encodeURIComponent(classId) + '&tab=classwork';
+}
+
 function prismWorkItemsHtml(rows) {
   var student = prismBellRole() === 'student';
   if (!rows.length) {
-    return '<div class="topbar-ann-empty">' + (student ? 'No grades yet.' : 'Nothing waiting to be graded.') + '</div>';
+    var empty = window.__prismBellWeek
+      ? 'Nothing from the past week.'
+      : (student ? 'No grades yet.' : 'Nothing waiting to be graded.');
+    return '<div class="topbar-ann-empty">' + empty + '</div>';
   }
   if (student) {
     return rows.map(function (row) {
-      var href = row.class_id ? ('index.html?class=' + encodeURIComponent(row.class_id) + '&tab=work') : 'index.html';
+      var href = prismWorkHref(row);
       var when = prismWorkWhen(row);
       var meta = [row.subject || '', when].filter(Boolean).join(' · ');
       var read = String(row.seen) === '1';
@@ -328,7 +359,7 @@ function prismWorkItemsHtml(rows) {
   }
   var pills = { assignment: 'Turned in', quiz: 'Quiz', unsubmit: 'Unsubmitted' };
   return rows.map(function (row) {
-    var href = 'teacher-class.html?class=' + encodeURIComponent(row.class_id || '') + '&tab=classwork';
+    var href = prismWorkHref(row);
     var when = prismWorkWhen(row);
     var verb = row.kind === 'unsubmit' ? 'unsubmitted' : (row.kind === 'quiz' ? 'submitted' : 'turned in');
     var line = (row.student_name || 'A student') + ' ' + verb + ' ' + (row.title || 'work');
@@ -349,7 +380,8 @@ function prismLoadWorkNotices() {
     prismAnnPaintCount(window.__prismAnnRows || []);
     return Promise.resolve([]);
   }
-  return PrismWork.notices().then(function (rows) {
+  var week = !!window.__prismBellWeek;
+  return PrismWork.notices(week ? { week: '1' } : {}).then(function (rows) {
     window.__prismWorkNotices = rows || [];
     prismAnnPaintCount(window.__prismAnnRows || []);
     return window.__prismWorkNotices;
@@ -432,8 +464,10 @@ function prismOpenAnnouncements(btn) {
   if (split) prismBellShow(prismBellPreferred());
   list.innerHTML = '<div class="topbar-ann-empty">Loading…</div>';
   if (workList && split) workList.innerHTML = '<div class="topbar-ann-empty">Loading…</div>';
+  var weekBtn = document.getElementById('prism-ann-week');
+  if (weekBtn) weekBtn.textContent = window.__prismBellWeek ? 'Recent' : 'Past week';
   var load = (typeof PrismAdmin !== 'undefined' && PrismAdmin.getAnnouncements)
-    ? PrismAdmin.getAnnouncements()
+    ? PrismAdmin.getAnnouncements(window.__prismBellWeek ? { week: '1' } : {})
     : Promise.resolve([]);
   Promise.all([
     Promise.resolve(load).catch(function () { return null; }),
@@ -456,7 +490,7 @@ function prismOpenAnnouncements(btn) {
         prismAnnFill(hold, rows);
         list.innerHTML = hold.innerHTML;
       } else {
-        list.innerHTML = '<div class="topbar-ann-empty">No announcements yet.</div>';
+        list.innerHTML = '<div class="topbar-ann-empty">' + (window.__prismBellWeek ? 'Nothing from the past week.' : 'No announcements yet.') + '</div>';
       }
     }
     var gradeCount = 0;
@@ -465,7 +499,7 @@ function prismOpenAnnouncements(btn) {
       gradeCount = prismGradeActive(alerts).length + unseenWork;
       var graded = prismGradeItemsHtml(alerts);
       if (work.length) graded += prismWorkItemsHtml(work);
-      workList.innerHTML = graded || '<div class="topbar-ann-empty">No grades yet.</div>';
+      workList.innerHTML = graded || '<div class="topbar-ann-empty">' + (window.__prismBellWeek ? 'Nothing from the past week.' : 'No grades yet.') + '</div>';
     } else if (workList && teacher) {
       gradeCount = work.filter(function (row) { return String(row.seen) !== '1'; }).length;
       workList.innerHTML = prismWorkItemsHtml(work);
@@ -507,9 +541,18 @@ function prismEnsureAnnouncements() {
         + '</div>'
       : '')
     + '<div id="prism-ann-list"></div>'
-    + (bellSplit ? '<div id="prism-work-list" hidden></div>' : '');
+    + (bellSplit ? '<div id="prism-work-list" hidden></div>' : '')
+    + '<button type="button" class="topbar-ann-week" id="prism-ann-week">Past week</button>';
   document.body.appendChild(panel);
   panel.addEventListener('click', function (e) {
+    var week = e.target && e.target.closest ? e.target.closest('.topbar-ann-week') : null;
+    if (week) {
+      e.preventDefault();
+      window.__prismBellWeek = !window.__prismBellWeek;
+      window.__prismBellHold = true;
+      prismOpenAnnouncements(btn);
+      return;
+    }
     var filter = e.target && e.target.closest ? e.target.closest('.topbar-ann-filter') : null;
     if (filter) {
       e.preventDefault();
@@ -645,6 +688,7 @@ function initSidebar(activePage) {
         prev.style.display = 'none';
       }
       prismBindLogoutButtons();
+      prismMarkSidebarReady();
       return;
     }
 
@@ -743,14 +787,25 @@ function initSidebar(activePage) {
   prismBindLogoutButtons();
   if (!window.__prismSidebarSkipRefresh && role !== 'admin') {
     prismRefreshSidebarClasses(role, activePage);
+  } else if (!window.__prismSidebarHold) {
+    prismMarkSidebarReady();
   }
+}
+
+function prismMarkSidebarReady() {
+  window.__prismSidebarReady = true;
+  if (typeof window.prismReleaseChrome === 'function') window.prismReleaseChrome();
 }
 
 var __prismSidebarRefreshGen = 0;
 
 function prismRefreshSidebarClasses(role, activePage) {
-  if (typeof PrismClasses === 'undefined' || !PrismClasses.getMyClasses) return;
+  if (typeof PrismClasses === 'undefined' || !PrismClasses.getMyClasses) {
+    prismMarkSidebarReady();
+    return;
+  }
   var gen = ++__prismSidebarRefreshGen;
+  window.__prismSidebarHold = true;
   PrismClasses.getMyClasses().then(function (list) {
     if (gen !== __prismSidebarRefreshGen) return;
     var uid = sessionStorage.getItem('prism_user_id') || '';
@@ -787,9 +842,15 @@ function prismRefreshSidebarClasses(role, activePage) {
     }
     window.__prismClassesFetched = true;
     window.__prismSidebarSkipRefresh = true;
+    window.__prismSidebarHold = true;
     initSidebar(activePage || prismActivePageFromPath());
     window.__prismSidebarSkipRefresh = false;
-  }).catch(function () { /* keep the list already on screen */ });
+    window.__prismSidebarHold = false;
+  }).catch(function () { /* keep the list already on screen */ }).then(function () {
+    if (gen !== __prismSidebarRefreshGen) return;
+    window.__prismSidebarHold = false;
+    prismMarkSidebarReady();
+  });
 }
 
 function prismActivePageFromPath() {

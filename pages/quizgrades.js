@@ -262,7 +262,34 @@ async function QG_openActivity(id) {
   }
   var title = document.getElementById('grade-title');
   if (title) title.textContent = (item && item.title) || 'Grades';
-  QG_loadScores();
+  await QG_loadScores();
+}
+
+async function QG_focusNotice(itemId, studentId) {
+  itemId = String(itemId || '');
+  if (!itemId || typeof activeClassId === 'undefined' || !activeClassId) return;
+  var items = [];
+  try { items = await QG_sectionItems(); } catch (e) { items = []; }
+  var item = (items || []).filter(function (row) { return String(row.id) === itemId; })[0];
+  var section = item ? String(item.target_section || '').trim() : '';
+  if (!section && studentId && typeof getStudents === 'function') {
+    var person = (getStudents(activeClassId) || []).filter(function (s) { return String(s.id) === String(studentId); })[0];
+    if (person) section = String(person.section || '').trim();
+  }
+  if (!section && typeof classSectionsForBrowse === 'function') {
+    var secs = classSectionsForBrowse();
+    if (secs.length) section = secs[0];
+  }
+  if (typeof syncOpenSection === 'function') syncOpenSection(section);
+  else QG_section = section;
+  QG_type = item ? item.kind : 'quiz';
+  var catEl = document.getElementById('grade-category');
+  if (catEl) catEl.value = QG_isAssignmentType(QG_type) ? 'assignment' : (QG_type === 'exam' || QG_type === 'activity' ? QG_type : 'quiz');
+  try {
+    await QG_open({ listOnly: true });
+    await QG_openActivity(itemId);
+    if (studentId) QG_showStudent(studentId);
+  } catch (err) { /* the grades tab is already open */ }
 }
 
 function QG_backButton(label, onclick) {

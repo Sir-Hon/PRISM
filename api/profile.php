@@ -518,7 +518,11 @@ if ($action === 'get_announcements') {
         prism_require_fine($db, $user, 'announcements.view');
     }
     $hasAudience = prism_ensure_announcement_audience($db);
-    $stmt = $db->query('SELECT * FROM announcements ORDER BY created_at DESC LIMIT 40');
+    $week = (($_GET['week'] ?? '') === '1');
+    $annSql = 'SELECT * FROM announcements';
+    if ($week) $annSql .= ' WHERE created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)';
+    $annSql .= ' ORDER BY created_at DESC LIMIT ' . ($week ? '200' : '40');
+    $stmt = $db->query($annSql);
     $rows = [];
     foreach ($stmt->fetchAll() as $row) {
         if (!$hasAudience) {

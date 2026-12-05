@@ -19,6 +19,8 @@ function prism_fine_catalog(): array {
         'announcements.create' => ['group' => 'Announcements', 'label' => 'Post announcements', 'gate' => 'announcements'],
         'cor.view' => ['group' => 'Records', 'label' => 'View certificates of registration', 'gate' => 'cor'],
         'cor.send' => ['group' => 'Records', 'label' => 'Send certificates of registration', 'gate' => 'cor'],
+        'cor.edit' => ['group' => 'Records', 'label' => 'Edit certificates of registration', 'gate' => 'cor'],
+        'cor.delete' => ['group' => 'Records', 'label' => 'Delete certificates of registration', 'gate' => 'cor'],
         'calendar.view' => ['group' => 'Calendar', 'label' => 'View the calendar', 'gate' => 'calendar'],
         'calendar.edit' => ['group' => 'Calendar', 'label' => 'Add and change events', 'gate' => 'calendar'],
         'security.view' => ['group' => 'Security', 'label' => 'Open security', 'gate' => 'security'],
@@ -47,7 +49,7 @@ function prism_builtin_roles(): array {
     $academic['calendar.view'] = true;
     $academic['calendar.edit'] = true;
     $records = $none;
-    foreach (['students.view', 'students.create', 'students.edit', 'students.delete', 'teachers.view', 'teachers.create', 'teachers.edit', 'teachers.delete', 'cor.view', 'cor.send'] as $key) {
+    foreach (['students.view', 'students.create', 'students.edit', 'students.delete', 'teachers.view', 'teachers.create', 'teachers.edit', 'teachers.delete', 'cor.view', 'cor.send', 'cor.edit', 'cor.delete'] as $key) {
         $records[$key] = true;
     }
     $support = $none;
@@ -68,6 +70,8 @@ function prism_builtin_roles(): array {
     $cor = $none;
     $cor['cor.view'] = true;
     $cor['cor.send'] = true;
+    $cor['cor.edit'] = true;
+    $cor['cor.delete'] = true;
     $calendar = $none;
     $calendar['calendar.view'] = true;
     $calendar['calendar.edit'] = true;

@@ -1336,13 +1336,17 @@ function prism_admin_roster_public(array $row, bool $withSecret = false): array 
     $super = prism_is_superadmin_id((string) ($row['id'] ?? ''));
     $catalog = prism_admin_catalog();
     $raw = $row['admin_perms'] ?? null;
-    $decoded = is_string($raw) ? json_decode($raw, true) : null;
+    $decoded = is_string($raw) ? json_decode($raw, true) : (is_array($raw) ? $raw : null);
+    $coarse = null;
+    if (!$super && $raw !== null && $raw !== '' && is_array($decoded) && function_exists('prism_effective_fine')) {
+        $coarse = prism_coarse_from_fine(prism_effective_fine(getDB(), $decoded));
+    }
     $perms = [];
     foreach (array_keys($catalog) as $key) {
-        if ($super || $raw === null || $raw === '' || !is_array($decoded)) {
+        if ($coarse === null) {
             $perms[$key] = true;
         } else {
-            $perms[$key] = !empty($decoded[$key]);
+            $perms[$key] = !empty($coarse[$key]);
         }
     }
     $perms['dashboard'] = true;

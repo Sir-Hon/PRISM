@@ -17,6 +17,7 @@ var corCatalogPromise = null;
 var corCatalogGen = 0;
 var adminStudents = [];
 var sendMode = 'section';
+var editingCorId = '';
 var selectedStudentId = '';
 var irregularIds = {};
 var COR_COLLEGES = {
@@ -79,6 +80,10 @@ function corDocument(p) {
   }).join('');
   var registrar = String(p.registrar || '').trim();
   return '<article class="cor-doc">' +
+    '<div class="cor-letterhead">' +
+      '<img class="cor-head-main" src="cor-letterhead.jpg?v=1" alt="Republic of the Philippines, Cebu Technological University, Daanbantayan Campus">' +
+      '<img class="cor-head-mark" src="cor-bagong.png?v=1" alt="Bagong Pilipinas">' +
+    '</div>' +
     '<div class="cor-top">' +
       '<div class="cor-stamp">' + corStamp(p.issuedOn) + '</div>' +
       '<h1>Certificate of Registration</h1>' +
@@ -102,6 +107,7 @@ function corDocument(p) {
       '<div><div class="cor-sign-name">' + corEsc(registrar) + '</div><div class="cor-line">Registrar II</div></div>' +
       '<div><div class="cor-sign-name"></div><div class="cor-line">Student Signature</div></div>' +
     '</div>' +
+    '<img class="cor-foot" src="cor-footer.jpg?v=1" alt="University rankings and certifications">' +
     '</article>';
 }
 
@@ -488,7 +494,13 @@ function corPlacement(student) {
   return { college: college, program: program, year: match[2], section: match[3] };
 }
 
+function corAdminCanChange() {
+  if (typeof prismAdminCan !== 'function') return true;
+  return prismAdminCan('cor.send') || prismAdminCan('cor.view') || prismAdminCan('cor.edit') || prismAdminCan('cor.delete');
+}
+
 function setSendMode(mode) {
+  if (mode !== 'student') editingCorId = '';
   sendMode = mode === 'student' ? 'student' : 'section';
   document.getElementById('cor-mode-section').classList.toggle('active', sendMode === 'section');
   document.getElementById('cor-mode-student').classList.toggle('active', sendMode === 'student');
@@ -498,7 +510,9 @@ function setSendMode(mode) {
   var irregularBtn = document.getElementById('cor-send-irregular');
   if (irregularBtn && sendMode !== 'section') irregularBtn.style.display = 'none';
   var btn = document.getElementById('cor-send-btn');
-  if (btn && btn.getAttribute('data-prism-busy') !== '1') btn.textContent = sendMode === 'section' ? 'Send to section' : 'Send to student';
+  if (btn && btn.getAttribute('data-prism-busy') !== '1') {
+    btn.textContent = editingCorId ? 'Save changes' : (sendMode === 'section' ? 'Send to section' : 'Send to student');
+  }
   renderSendTo();
 }
 
@@ -854,6 +868,13 @@ async function sendIrregular() {
 
 async function sendCor() {
   var body = collectCor();
+  if (editingCorId) {
+    body.id = editingCorId;
+    if (selectedStudentId) {
+      body.student_ids = [selectedStudentId];
+      body.student_id = selectedStudentId;
+    }
+  }
   if (!body.student_ids.length) {
     setCorMsg(sendMode === 'section' ? 'Choose a college, program, year, and block that still has students to send to.' : 'Search for a student first.', true);
     return;
@@ -865,9 +886,16 @@ async function deliverCor(body, sendBtn) {
   if (typeof prismSetBusy === 'function') prismSetBusy(sendBtn, true, 'Sending…');
   setCorMsg('Sending…', false);
   try {
+    var saving = !!body.id;
     var res = await PrismRecords.sendCor(body);
     var n = res && res.count ? res.count : (body.student_ids || []).length;
-    setCorMsg('Sent ' + (res.label || 'certificate') + ' to ' + n + (n === 1 ? ' student.' : ' students.'), false);
+    if (saving) {
+      editingCorId = '';
+      setSendMode(sendMode);
+      setCorMsg('Saved ' + (res.label || 'the certificate') + '.', false);
+    } else {
+      setCorMsg('Sent ' + (res.label || 'certificate') + ' to ' + n + (n === 1 ? ' student.' : ' students.'), false);
+    }
     invalidateCorCatalog();
     loadSentCors();
   } catch (e) {
@@ -905,7 +933,7 @@ function loadSentCors() {
       return;
     }
     var lastYear = null;
-    var canChange = typeof prismAdminCan !== 'function' || prismAdminCan('cor.send');
+    var canChange = corAdminCanChange();
     list.forEach(function (item) {
       if (item.school_year !== lastYear) {
         lastYear = item.school_year;
@@ -947,6 +975,7 @@ async function editSentCor(id) {
   var cor = await PrismRecords.getCor(id);
   var p = cor.payload || {};
   document.getElementById('cor-student-search').value = '';
+  editingCorId = String(cor.id || id);
   selectedStudentId = cor.student_id || '';
   setSendMode('student');
   document.getElementById('cor-name').value = p.studentName || '';
@@ -965,7 +994,7 @@ async function editSentCor(id) {
     var el = document.getElementById('fee-' + fee[0]);
     if (el) el.value = fees[fee[0]] != null ? fees[fee[0]] : '';
   });
-  setCorMsg('Loaded ' + (cor.label || 'certificate') + '. Send again to update it.', false);
+  setCorMsg('Loaded ' + (cor.label || 'certificate') + '. Save changes to update this certificate.', false);
   var form = document.getElementById('cor-form');
   if (form && form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

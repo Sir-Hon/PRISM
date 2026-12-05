@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM - Certificate of Registration</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=48"/>
+  <link rel="stylesheet" href="portal.css?v=52"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     .cor-wrap { max-width: 980px; }
@@ -61,7 +61,11 @@
     .sent-actions { display:flex; gap:.4rem; flex-shrink:0; }
     .sent-actions .cor-btn { padding:.32rem .7rem; font-size:.75rem; }
     .sent-actions .cor-btn.danger { color:#b91c1c; border-color:#fecaca; }
-    .cor-doc { background:#fff; color:#111; border:1px solid #d1d5db; padding:1.15rem 1rem 1.5rem; font-family:Arial, Helvetica, sans-serif; }
+    .cor-doc { background:#fff; color:#111; border:1px solid #d1d5db; padding:1.15rem 1rem 1rem; font-family:Arial, Helvetica, sans-serif; }
+    .cor-letterhead { position:relative; margin:0 0 .45rem; }
+    .cor-head-main, .cor-foot { display:block; width:100%; height:auto; }
+    .cor-head-mark { position:absolute; top:0; left:82.3%; width:19.9%; height:auto; background:#fff; }
+    .cor-foot { margin-top:1.5rem; }
     .cor-top { position:relative; text-align:center; min-height:2.6rem; margin-bottom:.35rem; }
     .cor-stamp { position:absolute; right:0; top:0; font-size:.72rem; }
     .cor-doc h1 { text-align:center; font-size:1.02rem; letter-spacing:.03em; margin:0; text-transform:uppercase; font-weight:700; color:#111; }
@@ -135,9 +139,9 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=68"></script>
-<script src="script.js?v=24"></script>
-<script src="portal-sidebar.js?v=40"></script>
+<script src="api.js?v=70"></script>
+<script src="script.js?v=25"></script>
+<script src="portal-sidebar.js?v=42"></script>
 <div class="topbar">
   <a class="topbar-logo" href="index.html" id="cor-home"><div class="topbar-logo-gem"><img src="Prismcrys.png" style="width:100%;height:100%;object-fit:contain;display:block;" alt="PRISM"/></div>PRISM</a>
   <div class="topbar-spacer"></div>
@@ -198,6 +202,6 @@
     </div>
   </main>
 </div>
-<script src="pages/cor.js?v=14"></script>
+<script src="pages/cor.js?v=16"></script>
 </body>
 </html>

@@ -187,7 +187,7 @@ function prismAdminCan(perm) {
     'students.view': 'users', 'students.create': 'roster', 'students.edit': 'roster', 'students.delete': 'users',
     'teachers.view': 'users', 'teachers.create': 'roster', 'teachers.edit': 'roster', 'teachers.delete': 'users',
     'announcements.view': 'announcements', 'announcements.create': 'announcements',
-    'cor.view': 'cor', 'cor.send': 'cor',
+    'cor.view': 'cor', 'cor.send': 'cor', 'cor.edit': 'cor', 'cor.delete': 'cor',
     'calendar.view': 'calendar', 'calendar.edit': 'calendar',
     'security.view': 'security', 'security.logs': 'security', 'security.settings': 'security'
   };
@@ -1552,8 +1552,9 @@ const PrismSubmissions = {
 };
 
 const PrismWork = {
-  async notices() {
-    const data = await apiGet('content', 'teacher_notices');
+  async notices(opts) {
+    opts = opts || {};
+    const data = await apiGet('content', 'teacher_notices', opts.week ? { week: '1' } : {});
     return data.notices || [];
   },
   async seen(id) {
@@ -1774,7 +1775,10 @@ const PrismAdmin = {
   },
   async getAnnouncements(opts) {
     opts = opts || {};
-    const data = await apiGet('profile', 'get_announcements', opts.manage ? { manage: '1' } : {});
+    const params = {};
+    if (opts.manage) params.manage = '1';
+    if (opts.week) params.week = '1';
+    const data = await apiGet('profile', 'get_announcements', params);
     return data.announcements || [];
   },
   async setAdminPerms(id, permissions) {
@@ -1874,6 +1878,37 @@ async function prismAuthGuard(allowedRoles = []) {
 }
 
 var PRISM_BANNER_COLORS = ['#1e1b2e','#064e3b','#0f766e','#0d9488','#1d4ed8','#7c3aed','#be123c','#9a3412','#1e293b','#0e7490'];
+
+function prismHexParts(hex) {
+  var h = String(hex || '').replace('#', '');
+  if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+  if (!/^[0-9a-f]{6}$/i.test(h)) return [124, 58, 237];
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+
+function prismHexShift(hex, amt) {
+  return '#' + prismHexParts(hex).map(function (n) {
+    var v = Math.max(0, Math.min(255, n + amt));
+    return v.toString(16).padStart(2, '0');
+  }).join('');
+}
+
+function prismPatternFill(hex, seed) {
+  var raw = String(hex || '');
+  var base = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(raw) ? raw : '#7c3aed';
+  var wash = 'linear-gradient(155deg,' + prismHexShift(base, 48) + ',' + prismHexShift(base, 0) + ' 48%,' + prismHexShift(base, -78) + ')';
+  var patterns = [
+    'repeating-linear-gradient(135deg, rgba(255,255,255,.32) 0 2px, transparent 2px 10px)',
+    'radial-gradient(circle, rgba(255,255,255,.5) 1.3px, transparent 1.6px) 0 0 / 12px 12px',
+    'repeating-linear-gradient(180deg, rgba(255,255,255,.26) 0 8px, transparent 8px 18px)',
+    'repeating-linear-gradient(45deg, rgba(255,255,255,.28) 0 1px, transparent 1px 10px), repeating-linear-gradient(-45deg, rgba(255,255,255,.28) 0 1px, transparent 1px 10px)',
+    'repeating-linear-gradient(115deg, rgba(255,255,255,.3) 0 7px, transparent 7px 14px)',
+    'radial-gradient(circle at 86% 16%, rgba(255,255,255,.42), transparent 28%), repeating-linear-gradient(135deg, rgba(255,255,255,.24) 0 2px, transparent 2px 11px)'
+  ];
+  var n = 0;
+  String(seed || base).split('').forEach(function (ch) { n = ((n * 33) + ch.charCodeAt(0)) >>> 0; });
+  return patterns[n % patterns.length] + ',' + wash;
+}
 var __prismBannerPop = null;
 
 var __prismBannerLegacy = {};

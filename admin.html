@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM - Admin Dashboard</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=48"/>
+  <link rel="stylesheet" href="portal.css?v=52"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     :root { --a:#f59e0b; --a-dark:#d97706; --a-light:#fef3c7; --a-mid:#fcd34d; }
@@ -30,8 +30,14 @@
     .gc-back:hover { background:#fffbeb; border-color:#f59e0b; }
     .gc-grid { display:flex; flex-wrap:wrap; gap:1rem; }
     .gc-card { width:220px; max-width:100%; background:#fff; border:1px solid #e0e0e0; border-radius:8px; overflow:hidden; cursor:pointer; display:flex; flex-direction:column; text-align:left; padding:0; font-family:'DM Sans',sans-serif; color:inherit; }
+    .gc-card.gc-card-edit { overflow:visible; position:relative; }
+    .gc-card.gc-card-edit:has(.banner-pop) { z-index:30; }
     .gc-card:hover { box-shadow:0 1px 3px rgba(60,64,67,.3); }
-    .gc-card-top { height:78px; padding:.75rem .85rem; display:flex; align-items:flex-end; }
+    .gc-card-top { height:78px; padding:.75rem .85rem; display:flex; align-items:flex-end; position:relative; }
+    .gc-card.gc-card-edit .gc-card-top { overflow:hidden; border-radius:8px 8px 0 0; }
+    .gc-card .banner-custom { top:.4rem; right:.4rem; }
+    .gc-card .banner-custom-btn { width:28px; height:28px; }
+    .gc-card .banner-custom-btn svg { width:15px; height:15px; }
     .gc-card-title { color:#fff; font-size:.98rem; font-weight:700; line-height:1.25; }
     .gc-card-body { padding:.7rem .85rem .8rem; display:flex; align-items:center; justify-content:space-between; gap:.4rem; }
     .gc-meta { font-size:.75rem; color:#5f6368; }
@@ -192,9 +198,9 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=68"></script>
-<script src="script.js?v=24"></script>
-<script src="portal-sidebar.js?v=40"></script>
+<script src="api.js?v=70"></script>
+<script src="script.js?v=25"></script>
+<script src="portal-sidebar.js?v=42"></script>
 <div class="topbar">
   <a class="topbar-logo" href="admin.html"><div class="topbar-logo-gem"><img src="Prismcrys.png" style="width:100%;height:100%;object-fit:contain;display:block;" alt="PRISM"/></div>PRISM</a>
   <div class="topbar-spacer"></div>
@@ -230,22 +236,22 @@
         <h2>Portal</h2>
       </div>
       <div class="gc-grid">
-        <button type="button" class="gc-card" onclick="openAdminCard('teachers')">
-          <div class="gc-card-top" style="background:#0f766e"><div class="gc-card-title">Teachers</div></div>
+        <div class="gc-card gc-card-edit" data-admin-card="teachers" data-color="#0f766e" role="button" tabindex="0">
+          <div class="gc-card-top"><div class="gc-card-title">Teachers</div></div>
           <div class="gc-card-body"><div class="gc-meta" id="card-teachers-meta">Teachers</div></div>
-        </button>
-        <button type="button" class="gc-card" onclick="openAdminCard('students')">
-          <div class="gc-card-top" style="background:#7c3aed"><div class="gc-card-title">Students</div></div>
+        </div>
+        <div class="gc-card gc-card-edit" data-admin-card="students" data-color="#7c3aed" role="button" tabindex="0">
+          <div class="gc-card-top"><div class="gc-card-title">Students</div></div>
           <div class="gc-card-body"><div class="gc-meta" id="card-students-meta">Students</div></div>
-        </button>
-        <button type="button" class="gc-card" onclick="openAdminCard('announce')">
-          <div class="gc-card-top" style="background:#9a3412"><div class="gc-card-title">Announcements</div></div>
+        </div>
+        <div class="gc-card gc-card-edit" data-admin-card="announce" data-color="#9a3412" role="button" tabindex="0">
+          <div class="gc-card-top"><div class="gc-card-title">Announcements</div></div>
           <div class="gc-card-body"><div class="gc-meta">Post to a group</div></div>
-        </button>
-        <button type="button" class="gc-card" onclick="openAdminCard('security')">
-          <div class="gc-card-top" style="background:#b45309"><div class="gc-card-title">Security</div></div>
+        </div>
+        <div class="gc-card gc-card-edit" data-admin-card="security" data-color="#b45309" role="button" tabindex="0">
+          <div class="gc-card-top"><div class="gc-card-title">Security</div></div>
           <div class="gc-card-body"><div class="gc-meta">Passphrase and admins</div></div>
-        </button>
+        </div>
       </div>
     </div>
 
@@ -377,6 +383,6 @@
   </div>
 </div>
 
-<script src="pages/admin.js?v=26"></script>
+<script src="pages/admin.js?v=27"></script>
 </body>
 </html>

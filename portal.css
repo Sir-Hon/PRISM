@@ -350,6 +350,20 @@ html[data-theme="dark"] #prism-file-preview .prism-doc-view h3 {
   min-height: 0;
   flex: 1 1 auto;
 }
+.topbar-ann-week {
+  flex-shrink: 0;
+  margin-top: .65rem;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  border-radius: 999px;
+  padding: .4rem .8rem;
+  font-family: 'DM Sans', sans-serif;
+  font-size: .78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.topbar-ann-week:hover { border-color: var(--primary, #7c3aed); color: var(--primary, #7c3aed); }
 .topbar-ann-section {
   margin: .85rem 0 .1rem;
   font-size: .68rem;
@@ -1320,11 +1334,18 @@ html[data-theme="dark"] .note-list-item:hover,
 html[data-theme="dark"] .note-list-item.active {
   background: #2a3148 !important;
 }
-html[data-theme="dark"] .quiz-card,
 html[data-theme="dark"] .qz-modal {
   color: #16132b;
 }
-html[data-theme="dark"] .quiz-card .quiz-title,
+html[data-theme="dark"] .quiz-card {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme="dark"] .quiz-card .quiz-title {
+  color: #f5f3ff !important;
+  -webkit-text-fill-color: #f5f3ff;
+}
 html[data-theme="dark"] .qz-modal h2,
 html[data-theme="dark"] .qz-question {
   color: #16132b !important;
@@ -1339,7 +1360,6 @@ html[data-theme="dark"] .qz-choice.wrong .qz-choice-letter {
   color: #fff !important;
   -webkit-text-fill-color: #fff;
 }
-html[data-theme="dark"] .quiz-card,
 html[data-theme="dark"] .qz-modal,
 html[data-theme="dark"] .qz-modal-header {
   background-color: #fff;
@@ -1470,6 +1490,10 @@ html[data-theme="dark"] #shared-qz-modal select {
   border-color: #e4dffa !important;
 }
 
+html:not(.prism-chrome-ready) .app-layout > .sidebar,
+html:not(.prism-chrome-ready) aside.sidebar {
+  visibility: hidden;
+}
 html.prism-loading .main-content {
   position: relative;
   min-height: 46vh;

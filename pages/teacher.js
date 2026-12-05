@@ -400,15 +400,13 @@ function renderClassGrid() {
       + '<div class="gc-card-body"><div class="gc-meta"></div><button type="button" class="gc-edit">Edit</button><button type="button" class="gc-del">Delete</button></div>';
     var top = card.querySelector('.gc-card-top');
     card.querySelector('.gc-card-title').textContent = cls.subject || 'Subject';
+    top.style.background = typeof prismPatternFill === 'function' ? prismPatternFill(color, cls.id) : color;
     if (typeof prismBannerMount === 'function') {
       prismBannerMount(top, 'card-' + cls.id, {
-        saved: { color: color },
         onSave: function (next) { return saveSubjectCard(cls, next); }
       });
       var custom = top.querySelector('.banner-custom');
       if (custom) card.appendChild(custom);
-    } else {
-      top.style.background = color;
     }
     var bits = [];
     if (cls.course_code) bits.push(cls.course_code);

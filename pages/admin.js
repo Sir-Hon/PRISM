@@ -114,13 +114,46 @@ async function renderStats() {
 
 var ADMIN_CARD_PERM = { teachers: 'users', students: 'users', announce: 'announcements', security: 'security' };
 
+function paintAdminCard(card) {
+  var name = card.getAttribute('data-admin-card') || '';
+  var top = card.querySelector('.gc-card-top');
+  if (!name || !top || top.dataset.adminPainted === '1') return;
+  top.dataset.adminPainted = '1';
+  var color = card.getAttribute('data-color') || '#f59e0b';
+  if (!/^#[0-9a-fA-F]{3,8}$/.test(color)) color = '#f59e0b';
+  top.style.background = typeof prismPatternFill === 'function' ? prismPatternFill(color, 'admin-' + name) : color;
+  var scope = 'admin-card-' + name;
+  if (typeof prismBannerMount === 'function') {
+    prismBannerMount(top, scope, {
+      onSave: function (next) {
+        var look = next && (next.color || next.image) ? next : null;
+        if (typeof prismBannerApply === 'function') prismBannerApply(top, look);
+        if (typeof prismBannerWrite === 'function') prismBannerWrite(scope, look);
+      }
+    });
+    var custom = top.querySelector('.banner-custom');
+    if (custom) card.appendChild(custom);
+  }
+  if (card.dataset.adminWired === '1') return;
+  card.dataset.adminWired = '1';
+  card.addEventListener('click', function (ev) {
+    if (ev.target.closest && ev.target.closest('.banner-custom')) return;
+    openAdminCard(name);
+  });
+  card.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    if (ev.target.closest && ev.target.closest('.banner-custom')) return;
+    ev.preventDefault();
+    openAdminCard(name);
+  });
+}
+
 function applyAdminCards() {
-  document.querySelectorAll('.gc-card').forEach(function (card) {
-    var onclick = card.getAttribute('onclick') || '';
-    var match = onclick.match(/openAdminCard\('([^']+)'\)/);
-    var name = match ? match[1] : '';
+  document.querySelectorAll('.gc-card[data-admin-card]').forEach(function (card) {
+    var name = card.getAttribute('data-admin-card') || '';
     var perm = ADMIN_CARD_PERM[name];
     if (perm && typeof prismAdminCan === 'function' && !prismAdminCan(perm)) card.style.display = 'none';
+    paintAdminCard(card);
   });
   renderAdminAccess();
 }

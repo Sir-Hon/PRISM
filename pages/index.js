@@ -570,8 +570,7 @@ function renderClasses() {
       + '<div class="gc-card-body"><div class="gc-meta"></div><button type="button" class="gc-del">Leave</button></div>';
     var top = card.querySelector('.gc-card-top');
     top.setAttribute('data-color', color);
-    if (typeof prismBannerApply === 'function') prismBannerApply(top, { color: color });
-    else top.style.background = color;
+    top.style.background = typeof prismPatternFill === 'function' ? prismPatternFill(color, entry.classId) : color;
     card.querySelector('.gc-card-title').textContent = entry.subject || 'Class';
     var bits = [];
     var course = entry.course_code || (info && info.course_code) || '';
@@ -691,7 +690,7 @@ function paintClassOverlay(classId, teacherId, subject, color) {
   }
   var startTab = wantedClassTab(classId) || 'stream';
   overlay.innerHTML =
-    '<div class="class-view-banner" id="class-view-banner" style="background:linear-gradient(135deg,' + color + ' 0%,' + shadeColor(color,-40) + ' 100%)">'
+    '<div class="class-view-banner" id="class-view-banner" style="background:' + (typeof prismPatternFill === 'function' ? prismPatternFill(color, classId) : ('linear-gradient(135deg,' + color + ' 0%,' + shadeColor(color,-40) + ' 100%)')) + '">'
     + '<button type="button" class="class-view-back" onclick="closeClassView()" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>'
     + '<div class="class-view-banner-content">'
     + '<div class="class-view-name">' + prismEscHtml(subject + (function () { var row = findJoinedClass(classId); var course = row && row.course_code ? row.course_code : ''; return course ? ' · ' + course : ''; })()) + '</div>'
@@ -1491,6 +1490,62 @@ function studentAssignmentStreamHtml(classId, a, startOpen) {
   return html + '</div></details>';
 }
 
+function studentQuizKind(quiz) {
+  var type = String((quiz && quiz.type) || 'quiz').toLowerCase();
+  if (type === 'exam') return { label: 'EXM', bg: '#fee2e2', name: 'Exam' };
+  if (type === 'activity') return { label: 'ACT', bg: '#ffedd5', name: 'Activity' };
+  return { label: 'QUIZ', bg: '#ede9fe', name: 'Quiz' };
+}
+
+function studentQuizQuestionCount(quiz, body) {
+  var n = quiz && Array.isArray(quiz.questions) ? quiz.questions.length : 0;
+  if (n) return n;
+  var match = String(body || '').match(/(\d+)\s+questions/i);
+  return match ? parseInt(match[1], 10) : 0;
+}
+
+function studentQuizStreamHtml(quiz, scoreVal, done, body) {
+  var kind = studentQuizKind(quiz);
+  var qDue = quiz.due || quiz.due_date || '';
+  var dueLine = qDue && typeof prismFormatAssignmentDue === 'function' ? prismFormatAssignmentDue(qDue, quiz.due_time) : (qDue || '');
+  var qLock = !done && typeof prismWorkLockReason === 'function' ? prismWorkLockReason(quiz) : '';
+  var overdue = qLock === 'deadline' || (!qLock && qDue && typeof prismIsPastDue === 'function' && prismIsPastDue(qDue, quiz.due_time) && !done);
+  var qCount = studentQuizQuestionCount(quiz, body);
+  var points = quiz.totalPoints;
+  if (!points) {
+    var ptsMatch = String(body || '').match(/(\d+)\s+pts/i);
+    if (ptsMatch) points = ptsMatch[1];
+  }
+  var metaBits = [];
+  if (qCount) metaBits.push(qCount + (qCount === 1 ? ' question' : ' questions'));
+  if (points) metaBits.push(points + ' points');
+  metaBits.push(dueLine ? ('Due ' + dueLine) : 'No due date');
+  if (done) metaBits.push('Turned in');
+  else if (qLock === 'closed') metaBits.push('Closed');
+  else if (overdue) metaBits.push('Missing');
+  var scoreBadge = done
+    ? '<div class="asgn-score"><b>' + prismEscHtml(String(scoreVal)) + (points ? '<small>/' + prismEscHtml(String(points)) + '</small>' : '') + '</b><span>Score</span></div>'
+    : '';
+  var action = '';
+  var noun = kind.name.toLowerCase();
+  if (!done && qLock === 'closed') {
+    action = '<p class="asgn-lock">Your teacher closed this ' + noun + '.</p>';
+  } else if (!done && overdue) {
+    action = '<p class="asgn-lock">This ' + noun + ' is past its due date. Contact your teacher if you need an extension.</p>';
+  } else if (!done) {
+    action = '<div class="asgn-actions"><button type="button" class="asgn-send" onclick="window.location.href=\'quizzes.html?quiz=' + encodeURIComponent(quiz.id) + '\'">Take ' + kind.name + '</button></div>';
+  } else {
+    action = '<p class="asgn-done-note">Turned in.</p>';
+  }
+  var accKey = 'quiz-' + asgnDomId(quiz.id);
+  return '<details class="student-mat-acc" data-acc="' + prismEscAttr(accKey) + '"' + (studentAccIsOpen(accKey, false) ? ' open' : '') + '>'
+    + '<summary><div class="mat-icon-box" style="background:' + kind.bg + ';">' + kind.label + '</div>'
+    + '<div class="mat-info"><div class="mat-title">' + prismEscHtml(quiz.title || kind.name) + '</div>'
+    + '<div class="mat-meta">' + prismEscHtml(metaBits.join(' · ')) + '</div></div>'
+    + scoreBadge + '</summary>'
+    + '<div class="student-mat-body">' + action + '</div></details>';
+}
+
 /** Stream tab: posts newest-first; quiz posts match quiz row by id or title; material posts get View/Download. */
 function buildStreamPanel(classId) {
   var posts = postsNewestFirstStudent(getPosts().filter(function(p){ return postBelongsToStudentClass(p, classId) && postVisibleToThisStudent(p); }));
@@ -1502,13 +1557,13 @@ function buildStreamPanel(classId) {
     var dl = new Date(p.date || p.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
     if (String(p.target_student || '').trim()) dl += ' · For you';
     // For quiz-type posts, find matching quiz and render a Take Quiz button
-    var quizActionHtml = '';
+    var quizCardHtml = '';
+    var quizBadge = '';
     if (p.type === 'quiz') {
       var matchedQuiz = null;
       if (p.quizId) {
         matchedQuiz = allQuizzes.find(function(q){ return String(q.id) === String(p.quizId); });
       }
-      // Fallback: match by title extracted from post body for old posts
       if (!matchedQuiz) {
         var titleMatch = p.body && p.body.match(/New quiz: "([^"]+)"/);
         if (titleMatch) {
@@ -1516,20 +1571,10 @@ function buildStreamPanel(classId) {
         }
       }
       if (matchedQuiz) {
-        var done    = scores[matchedQuiz.id] !== undefined || scores[String(matchedQuiz.id)] !== undefined;
-        var qDue    = matchedQuiz.due || matchedQuiz.due_date || '';
-        var qLock   = !done && typeof prismWorkLockReason === 'function' ? prismWorkLockReason(matchedQuiz) : '';
-        var overdue = qLock === 'deadline' || (!qLock && qDue && typeof prismIsPastDue === 'function' && prismIsPastDue(qDue, matchedQuiz.due_time) && !done);
+        var done = scores[matchedQuiz.id] !== undefined || scores[String(matchedQuiz.id)] !== undefined;
         var scoreVal = scores[matchedQuiz.id] !== undefined ? scores[matchedQuiz.id] : scores[String(matchedQuiz.id)];
-        if (done) {
-          quizActionHtml = '<div class="asgn-score-banner"><div class="asgn-score-kicker">Score</div><div class="asgn-score-num">' + prismEscHtml(String(scoreVal)) + (matchedQuiz.totalPoints ? '<span>/ ' + prismEscHtml(String(matchedQuiz.totalPoints)) + '</span>' : '') + '</div></div>';
-        } else if (qLock === 'closed') {
-          quizActionHtml = '<div style="margin-top:.8rem;"><button type="button" class="take-btn" style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;" onclick="alert(\'Your teacher closed this quiz.\')">Closed</button></div>';
-        } else if (overdue) {
-          quizActionHtml = '<div style="margin-top:.8rem;"><button type="button" class="take-btn" style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;" onclick="alert(\'This quiz is past its due date. Please contact your teacher if you need an extension.\')">Past deadline — tap for info</button></div>';
-        } else {
-          quizActionHtml = '<div style="margin-top:.8rem;"><button class="take-btn" onclick="window.location.href=\'quizzes.html?quiz='+encodeURIComponent(matchedQuiz.id)+'\'"> Take Quiz →</button></div>';
-        }
+        quizCardHtml = studentQuizStreamHtml(matchedQuiz, scoreVal, done, p.body || '');
+        quizBadge = studentQuizKind(matchedQuiz).name;
       }
     }
     var materialCardHtml = '';
@@ -1552,14 +1597,15 @@ function buildStreamPanel(classId) {
       + '<div class="post-header">'
       + '<div class="post-avatar">'+(p.author||'T').charAt(0)+'</div>'
       + '<div class="post-meta"><div class="post-author">'+(p.author||'Teacher')+'</div><div class="post-date">'+dl+'</div></div>'
-      + '<span class="post-badge '+p.type+'">'+p.type+'</span>'
+      + '<span class="post-badge '+p.type+'">'+(quizBadge || p.type)+'</span>'
       + '</div>'
       + (p.type === 'material'
         ? materialCardHtml
         : (streamAsgn
           ? studentAssignmentStreamHtml(classId, streamAsgn, focused)
-          : '<div class="post-body">'+(typeof prismLinkifyHtml==='function'?prismLinkifyHtml(p.body||''):prismEscHtml(p.body||''))+'</div>'))
-      + quizActionHtml
+          : (quizCardHtml
+            ? quizCardHtml
+            : '<div class="post-body">'+(typeof prismLinkifyHtml==='function'?prismLinkifyHtml(p.body||''):prismEscHtml(p.body||''))+'</div>')))
       + '</div>';
   }).join('');
   if (focusId && !seenFocus) {

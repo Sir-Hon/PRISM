@@ -905,6 +905,10 @@ var STUDENT_ID = sessionStorage.getItem('prism_user_id') || 'student';
     return 'not-started';
   }
 
+  function buildScoreBadge(score, total) {
+    return '<span class="asgn-score">' + score + (total ? '<small>/' + total + '</small>' : '') + '</span>';
+  }
+
   function buildScoreDisplay(quiz, score) {
     var uid = sessionStorage.getItem('prism_user_id') || 'student';
     var hasSA = quiz.questions && quiz.questions.some(function(q){ return q.type==='sa'||q.type==='essay'; });
@@ -915,16 +919,16 @@ var STUDENT_ID = sessionStorage.getItem('prism_user_id') || 'student';
     try { teacherDetail = JSON.parse(localStorage.getItem('prism_quiz_teacher_detail') || '{}'); } catch (e) { teacherDetail = {}; }
     var teacherRow = teacherDetail[quiz.id] || teacherDetail[String(quiz.id)];
     if (teacherRow && teacherRow.score != null) {
-      return '<div style="font-size:.85rem;color:#10b981;font-weight:700;margin-bottom:.8rem;">Score: '+teacherRow.score+' / '+quiz.totalPoints+'</div>';
+      return buildScoreBadge(teacherRow.score, quiz.totalPoints);
     }
     if (hasSA && !saGraded) {
       var mcKey = 'prism_quiz_mc_' + uid + '_' + quiz.id;
       var mcStored = localStorage.getItem(mcKey);
       var mcPts = mcStored !== null ? parseFloat(mcStored) : score;
       var mcTotal = quiz.questions.reduce(function(s,q){ return s+(q.type!=='sa'&&q.type!=='essay'?(parseInt(q.points)||1):0); },0);
-      return '<div style="font-size:.85rem;margin-bottom:.8rem;"><span style="color:#10b981;font-weight:700;">MC: '+mcPts+'/'+mcTotal+'</span> <span style="color:#d97706;font-weight:600;font-size:.78rem;">SA pending review</span></div>';
+      return '<span class="quiz-score-pending">MC ' + mcPts + '/' + mcTotal + ' · SA pending</span>';
     }
-    return '<div style="font-size:.85rem;color:#10b981;font-weight:700;margin-bottom:.8rem;"> Score: '+score+' / '+quiz.totalPoints+'</div>';
+    return buildScoreBadge(score, quiz.totalPoints);
   }
 
   function filterQuizzes(f, btn) {
@@ -966,21 +970,30 @@ var STUDENT_ID = sessionStorage.getItem('prism_user_id') || 'student';
         : status === 'pending'
         ? '<button class="start-quiz-btn" data-qid="'+quiz.id+'" style="background:linear-gradient(135deg,#d97706,#b45309);">Resume Quiz →</button>'
         : '<button class="start-quiz-btn" data-qid="'+quiz.id+'">Start Quiz →</button>';
+      var joinedNow = getJoinedClasses();
+      var classRow = joinedNow[quiz.classId] || joinedNow[String(quiz.classId)] || {};
+      var subjectColor = classRow.color || quiz.subjectColor || '#7c3aed';
+      if (!/^#[0-9a-fA-F]{3,8}$/.test(String(subjectColor))) subjectColor = '#7c3aed';
+      var kind = String(quiz.type || 'quiz').toLowerCase();
+      var kindLabel = kind === 'exam' ? 'Exam' : (kind === 'activity' ? 'Activity' : 'Quiz');
+      var qCount = (quiz.questions && quiz.questions.length) || 0;
+      var metaBits = [];
+      if (qCount) metaBits.push(qCount + ' question' + (qCount === 1 ? '' : 's'));
+      metaBits.push((quiz.totalPoints || 0) + ' pts');
+      if (quiz.time) metaBits.push(quiz.time + ' min');
+      if (quiz.due || quiz.due_date) metaBits.push('Due ' + (typeof prismFormatDueLine === 'function' ? prismFormatDueLine(quiz.due || quiz.due_date, quiz.due_time) : (quiz.due || quiz.due_date)));
       card.innerHTML =
-        '<div class="quiz-card-banner" style="background:'+(quiz.subjectColor||'#7c3aed')+'"></div>'
+        '<div class="quiz-accent" style="background:'+subjectColor+'"></div>'
         + '<div class="quiz-card-body">'
-        + '<div class="quiz-subject-badge">'+(quiz.subjectName||'Class')+'</div>'
-        + '<div class="quiz-title">'+quiz.title+'</div>'
-        + '<div class="quiz-meta">'
-        + '<div class="quiz-meta-item"> '+((quiz.questions && quiz.questions.length) || 0)+' questions</div>'
-        + '<div class="quiz-meta-item"> '+quiz.totalPoints+' pts</div>'
-        + (quiz.time ? '<div class="quiz-meta-item"> '+quiz.time+' min</div>' : '')
-        + ((quiz.due || quiz.due_date) ? '<div class="quiz-meta-item"> Due '+(typeof prismFormatDueLine==='function'?prismFormatDueLine(quiz.due||quiz.due_date,quiz.due_time):(quiz.due||quiz.due_date))+'</div>' : '')
-        + '</div>'
+        + '<div class="quiz-kicker"><span class="quiz-kicker-subject">'+(classRow.subject || quiz.subjectName || 'Class')+'</span>'
+        + '<span class="quiz-kind">'+kindLabel+'</span>'
         + (score !== undefined ? buildScoreDisplay(quiz, score) : '')
-        + (status==='pending' ? '<div style="font-size:.82rem;color:#d97706;font-weight:600;margin-bottom:.8rem;"> Unfinished — '+attCount+' of '+(maxAtts>0?maxAtts:'∞')+' attempt(s) used</div>' : '')
-        + (maxAtts > 0 && status !== 'completed' ? '<div style="font-size:.75rem;color:#9ca3af;margin-bottom:.4rem;">Attempts: '+attCount+' / '+maxAtts+'</div>' : '')
-        + '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;">'
+        + '</div>'
+        + '<div class="quiz-title">'+quiz.title+'</div>'
+        + '<p class="quiz-meta">'+metaBits.join(' · ')+'</p>'
+        + (status==='pending' ? '<p class="quiz-note">Unfinished — '+attCount+' of '+(maxAtts>0?maxAtts:'∞')+' attempt(s) used</p>' : '')
+        + (maxAtts > 0 && status !== 'completed' && status !== 'pending' ? '<p class="quiz-note">Attempts: '+attCount+' / '+maxAtts+'</p>' : '')
+        + '<div class="quiz-foot">'
         + '<span class="quiz-status '+status+'">'+(statusLabels[status]||status)+'</span>'
         + btnHtml
         + '</div></div>';
@@ -1029,7 +1042,7 @@ var STUDENT_ID = sessionStorage.getItem('prism_user_id') || 'student';
           id: q.id,
           classId: q.class_id,
           subjectName: jc ? jc.subject : 'Class',
-          subjectColor: '#7c3aed',
+          subjectColor: (jc && jc.color) || '#7c3aed',
           title: q.title,
           type: q.type || 'quiz',
           published: true,

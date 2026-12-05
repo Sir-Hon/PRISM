@@ -48,6 +48,7 @@
   }
 
   if (PUBLIC_PAGES.indexOf(currentPage) !== -1) {
+    document.documentElement.classList.add('prism-chrome-ready');
     return;
   }
 
@@ -81,8 +82,20 @@
   }
   if (typeof prismMarkVisit === 'function') prismMarkVisit();
 
-  // Cover only the page body. The top bar and sidebar stay put.
+  // Cover the page body with the loader. The sidebar stays hidden until its menu is filled.
   document.documentElement.classList.add('prism-loading');
+  window.__prismAuthReady = false;
+
+  window.prismReleaseChrome = function () {
+    if (!window.__prismAuthReady || !window.__prismSidebarReady) return;
+    document.documentElement.classList.add('prism-chrome-ready');
+    document.documentElement.classList.remove('prism-loading');
+    document.documentElement.classList.remove('prism-gate');
+  };
+  setTimeout(function () {
+    window.__prismSidebarReady = true;
+    window.prismReleaseChrome();
+  }, 8000);
 
   function revealIfAllowed(user) {
     if (!user) return;
@@ -97,9 +110,9 @@
       window.location.replace('admin.html');
       return;
     }
-    document.documentElement.classList.remove('prism-loading');
-    document.documentElement.classList.remove('prism-gate');
+    window.__prismAuthReady = true;
     if (typeof prismRememberSaveHere === 'function') prismRememberSaveHere();
+    window.prismReleaseChrome();
   }
 
   var allowed = PAGE_ROLES[currentPage];
@@ -114,9 +127,9 @@
     window.location.replace('login.html');
     return;
   }
-  document.documentElement.classList.remove('prism-loading');
-  document.documentElement.classList.remove('prism-gate');
+  window.__prismAuthReady = true;
   if (typeof prismRememberSaveHere === 'function') prismRememberSaveHere();
+  if (typeof window.prismReleaseChrome === 'function') window.prismReleaseChrome();
 })();
 
 document.addEventListener('click', function (e) {
