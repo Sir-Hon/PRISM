@@ -915,6 +915,19 @@ body.sidebar-open {
   .cw-date { flex-shrink: 0; }
   .cw-body { padding-left: 1rem; }
   .banner-pop { width: min(232px, calc(100vw - 2rem)); }
+
+  /* Fingertip-sized targets (only on phones) */
+  .page-tabs { flex-wrap: wrap; }
+  .page-tab { flex: 1 1 auto; text-align: center; min-height: 40px; padding: .55rem .6rem; }
+  html body .gc-edit,
+  html body .gc-del,
+  html body .gc-leave { min-height: 36px; min-width: 44px; padding: .5rem .65rem; font-size: .78rem; }
+  html body .gc-card .banner-custom-btn { width: 36px; height: 36px; }
+  html body .gc-card .banner-custom-btn svg { width: 17px; height: 17px; }
+  html body .view-all-link { display: inline-flex; align-items: center; min-height: 40px; padding: 0 .4rem; }
+  .topbar-logo { display: inline-flex; align-items: center; min-height: 40px; }
+  html body .browse-back { min-height: 40px; }
+  html body .cal-day-name { font-size: .72rem; }
 }
 
 /* ── DARK MODE ── */
@@ -1490,10 +1503,6 @@ html[data-theme="dark"] #shared-qz-modal select {
   border-color: #e4dffa !important;
 }
 
-html:not(.prism-chrome-ready) .app-layout > .sidebar,
-html:not(.prism-chrome-ready) aside.sidebar {
-  visibility: hidden;
-}
 html.prism-loading .main-content {
   position: relative;
   min-height: 46vh;

@@ -213,16 +213,6 @@ CREATE TABLE IF NOT EXISTS notebooks (
   FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- ── INVITE CODES (teacher registration) ────────────────
-CREATE TABLE IF NOT EXISTS invite_codes (
-  code       VARCHAR(30)  PRIMARY KEY,
-  created_by VARCHAR(50)  NOT NULL,
-  used       TINYINT(1)   DEFAULT 0,
-  used_by    VARCHAR(50)  DEFAULT NULL,
-  used_at    DATETIME     DEFAULT NULL,
-  created_at DATETIME     DEFAULT CURRENT_TIMESTAMP
-);
-
 -- ── ADMIN ANNOUNCEMENTS ────────────────────────────────
 CREATE TABLE IF NOT EXISTS announcements (
   id             INT          AUTO_INCREMENT PRIMARY KEY,
@@ -288,6 +278,21 @@ CREATE TABLE IF NOT EXISTS student_cors (
   sent_by     VARCHAR(50)  NOT NULL,
   sent_at     DATETIME     DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uniq_student_term (student_id, school_year, semester)
+);
+
+-- Admin changes to who is enrolled in a section for one academic year (dropped, shifted, newly enrolled).
+-- Only differences from each student's profile placement are stored.
+CREATE TABLE IF NOT EXISTS cor_roster_overrides (
+  school_year    VARCHAR(20) NOT NULL,
+  student_id     VARCHAR(50) NOT NULL,
+  program        VARCHAR(40) NOT NULL,
+  year_level     TINYINT     NOT NULL,
+  section_letter CHAR(1)     NOT NULL,
+  enrolled       TINYINT(1)  NOT NULL DEFAULT 1,
+  updated_by     VARCHAR(50) NOT NULL,
+  updated_at     DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (school_year, student_id, program, year_level, section_letter),
+  KEY idx_cor_roster_section (school_year, program, year_level, section_letter)
 );
 
 -- ── DEFAULT ADMIN ACCOUNT ──────────────────────────────

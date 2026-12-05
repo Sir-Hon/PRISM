@@ -1165,13 +1165,13 @@ function renderSavedQuizzes(){
   }
   if (activeClassId && !window.__qmPeopleReady) qmEnsurePeople().then(function () { renderSavedQuizzes(); });
   list.innerHTML=displayQuizzes.slice().reverse().map(q=>{
-    var secLab = (q.target_section && String(q.target_section).trim()) ? ' · <span style="color:#059669;font-weight:700;">'+String(q.target_section).trim()+'</span>' : '';
+    var secLab = (q.target_section && String(q.target_section).trim()) ? ' · <span style="color:#059669;font-weight:700;">'+prismEscHtml(String(q.target_section).trim())+'</span>' : '';
     var closedLab = (q.closed != null && String(q.closed) !== '' && String(q.closed) !== '0') ? ' · <span style="color:#991b1b;font-weight:700;">Closed</span>' : '';
     var qid = "'" + String(q.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
     return `<div class="saved-q-item">
       <div class="sq-top">
       <div class="sq-icon">${q.type==='exam'?'Exam':q.type==='activity'?'Activity':'Quiz'}</div>
-        <div class="sq-copy"><div class="sq-title">${q.title}</div><div class="sq-meta">${(q.questions||[]).filter(function(item){ return item.type!=='part'; }).length}Q · ${q.totalPoints||0}pts${secLab}${closedLab} · ${q.published?'<span style="color:#10b981;">Published</span>':'<span style="color:#9ca3af;">Draft</span>'}</div></div>
+        <div class="sq-copy"><div class="sq-title">${prismEscHtml(q.title)}</div><div class="sq-meta">${(q.questions||[]).filter(function(item){ return item.type!=='part'; }).length}Q · ${q.totalPoints||0}pts${secLab}${closedLab} · ${q.published?'<span style="color:#10b981;">Published</span>':'<span style="color:#9ca3af;">Draft</span>'}</div></div>
       </div>
       <div class="sq-actions">
         <button type="button" class="sq-edit sq-send" title="Send to another class" aria-label="Send to another class" onclick="sendQuizToClass(${qid})">Send</button>

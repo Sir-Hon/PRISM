@@ -187,7 +187,7 @@ async function renderTeacherPortalAnnouncements() {
     var who = a.audience && a.audience !== 'everyone' ? (' · ' + String(a.audience_label || '').replace(/</g, '')) : '';
     var text = String(a.text == null ? '' : a.text).replace(/</g, '&lt;').replace(/>/g, '&gt;');
     return '<div style="display:flex;gap:.8rem;padding:.75rem 0;border-bottom:1px solid #ecfdf5;">'
-      + '<div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,#d97706);color:white;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.85rem;flex-shrink:0;">' + String(a.author || 'A').charAt(0) + '</div>'
+      + '<div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,#d97706);color:white;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.85rem;flex-shrink:0;">' + prismEscHtml(String(a.author || 'A').charAt(0)) + '</div>'
       + '<div style="min-width:0;flex:1;"><div style="font-size:.88rem;font-weight:700;color:#16132b;">' + String(a.author || 'Admin').replace(/</g, '&lt;') + pill + ' <span style="font-size:.74rem;color:#9ca3af;">' + dl + who.replace(/</g, '&lt;') + '</span></div>'
       + '<div style="font-size:.88rem;color:#374151;line-height:1.65;margin-top:.25rem;">' + text + '</div></div></div>';
   }).join('');
@@ -694,19 +694,15 @@ function streamMaterialActionsHtml(p) {
   const att = (p.attachment || '').trim();
   const mat = resolveStreamMaterial(p);
   const btn = 'display:inline-flex;align-items:center;gap:.35rem;padding:.45rem .95rem;border-radius:10px;font-size:.82rem;font-weight:700;font-family:\'DM Sans\',sans-serif;text-decoration:none;cursor:pointer;border:none;';
-  if (mat && mat.file_path) {
-    return `<div style="margin-top:.75rem;"><a href="${mat.file_path}" download target="_blank" style="${btn}background:linear-gradient(135deg,#10b981,#059669);color:#fff;"> Download</a></div>`;
-  }
+  if (mat && mat.file_path) return streamFileDownload(mat.file_path, mat.file_name || mat.title || 'file', btn);
   if (mat && mat.file_data) {
-    return `<div style="margin-top:.75rem;"><button type="button" onclick="downloadMaterial('${mat.id}')" style="${btn}background:linear-gradient(135deg,#10b981,#059669);color:#fff;"> Download</button></div>`;
+    return `<div style="margin-top:.75rem;"><button type="button" onclick="downloadMaterial('${mat.id}')" style="${btn}background:linear-gradient(135deg,#10b981,#059669);color:#fff;">Download</button></div>`;
   }
   if (mat && mat.url && (mat.url.startsWith('http') || mat.url.startsWith('/'))) {
-    const label = mat.type === 'file' ? ' Download' : ' Open';
-    return `<div style="margin-top:.75rem;"><a href="${mat.url}" target="_blank" rel="noopener" download style="${btn}background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;">${label}</a></div>`;
+    if (mat.type === 'file') return streamFileDownload(mat.url, mat.file_name || mat.title || 'file', btn);
+    return `<div style="margin-top:.75rem;"><a href="${mat.url}" target="_blank" rel="noopener" style="${btn}background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;">Open</a></div>`;
   }
-  if (att.startsWith('http') || att.startsWith('/')) {
-    return `<div style="margin-top:.75rem;"><a href="${att}" target="_blank" rel="noopener" download style="${btn}background:linear-gradient(135deg,#10b981,#059669);color:#fff;"> Download</a></div>`;
-  }
+  if (att.startsWith('http') || att.startsWith('/')) return streamFileDownload(att, 'file', btn);
   return '';
 }
 
@@ -732,15 +728,15 @@ function renderStream() {
       ? `<div style="margin-top:.75rem;"><a href="quizmaker.html" style="display:inline-flex;align-items:center;gap:.35rem;padding:.45rem .95rem;background:linear-gradient(135deg,#10b981,#059669);color:#fff;text-decoration:none;border-radius:10px;font-size:.82rem;font-weight:700;font-family:'DM Sans',sans-serif;"> Open in Quiz Maker</a></div>`
       : '';
     const matRow = streamMaterialActionsHtml(p);
-    const attachLine = (p.attachment && p.type !== 'announcement') ? `<div class="post-attach"> ${p.attachment}</div>` : '';
+    const attachLine = (p.attachment && p.type !== 'announcement') ? `<div class="post-attach"> ${prismEscHtml(p.attachment)}</div>` : '';
     div.innerHTML=`
       <div class="post-header">
-        <div class="post-avatar">${(p.author||'T').charAt(0)}</div>
-        <div class="post-meta"><div class="post-author">${p.author||'Teacher'}</div><div class="post-date">${dl}</div></div>
-        <span class="post-badge ${p.type}">${p.type}</span>
+        <div class="post-avatar">${prismEscHtml((p.author||'T').charAt(0))}</div>
+        <div class="post-meta"><div class="post-author">${prismEscHtml(p.author||'Teacher')}</div><div class="post-date">${dl}</div></div>
+        <span class="post-badge ${prismEscHtml(p.type)}">${prismEscHtml(p.type)}</span>
         <button class="post-del" onclick="deletePost('${p.id}')">Remove</button>
       </div>
-      <div class="post-body">${p.body}</div>
+      <div class="post-body">${typeof prismLinkifyHtml==='function'?prismLinkifyHtml(p.body||''):prismEscHtml(p.body||'')}</div>
       ${attachLine}
       ${matRow}
       ${quizRow}`;
@@ -756,20 +752,36 @@ async function deletePost(id) {
   } catch(e) { alert(e.message||'Failed to delete post.'); }
 }
 
-/** For legacy material posts with base64-only files (stream preview). */
+function streamAttr(value) {
+  return String(value || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+function streamFileDownload(url, name, btn) {
+  const src = String(url || '');
+  const file = String(name || 'file');
+  const same = src.indexOf('data:') === 0 || src.charAt(0) === '/' || src.indexOf(location.origin) === 0;
+  if (same && typeof prismDownloadNamed === 'function') {
+    return `<div style="margin-top:.75rem;"><button type="button" data-src="${streamAttr(src)}" data-name="${streamAttr(file)}" onclick="prismDownloadNamed(this.dataset.src, this.dataset.name)" style="${btn}background:linear-gradient(135deg,#10b981,#059669);color:#fff;">Download</button></div>`;
+  }
+  return `<div style="margin-top:.75rem;"><a href="${streamAttr(src)}" target="_blank" rel="noopener" style="${btn}background:linear-gradient(135deg,#10b981,#059669);color:#fff;">Download</a></div>`;
+}
+
+/** Save a material file. Same-origin and stored files download; an outside link opens in a new tab. */
 function downloadMaterial(id) {
   const items = getMaterials()[activeClassId] || [];
   const it = items.find(x => x.id === id);
   if (!it) return;
-  if (typeof prismOpenMaterialUrl === 'function' && (it.file_path || it.file_data)) {
-    prismOpenMaterialUrl(it.file_path || it.file_data, it.mime_type || '', it.file_name || it.title || 'file');
+  const src = it.file_path || it.file_data || '';
+  const name = it.file_name || it.title || 'file';
+  if (!src) return;
+  if (typeof prismDownloadNamed === 'function') {
+    prismDownloadNamed(src, name);
     return;
   }
-  if (!it.file_data) return;
   const a = document.createElement('a');
-  a.href = it.file_data;
-  a.download = it.file_name || it.title;
+  a.href = src;
+  a.download = name;
   document.body.appendChild(a);
   a.click();
-  document.body.removeChild(a);
+  a.remove();
 }

@@ -1056,6 +1056,15 @@ function prismCanPreviewInBrowser(mime, fileName) {
   return false;
 }
 
+/** JSON-encode a value for use inside a single-quoted onclick='...' attribute (file names may contain apostrophes). */
+function prismJsArg(value) {
+  return JSON.stringify(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e');
+}
+
 function prismEscAttr(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;')
@@ -1299,6 +1308,14 @@ const PrismRoster = {
   async catalog() {
     return await apiGet('roster', 'catalog');
   },
+  async sections(filters) {
+    filters = filters || {};
+    return await apiGet('roster', 'sections', {
+      college: filters.college || '',
+      program: filters.program || '',
+      school_year: filters.school_year || ''
+    });
+  },
   async list(q, status, page, filters) {
     filters = filters || {};
     return await apiGet('roster', 'list', {
@@ -1308,7 +1325,8 @@ const PrismRoster = {
       college: filters.college || '',
       program: filters.program || '',
       year: filters.year || '',
-      section: filters.section || ''
+      section: filters.section || '',
+      school_year: filters.school_year || ''
     });
   },
   async add(row) {
@@ -1690,6 +1708,22 @@ const PrismRecords = {
   async deleteCor(id) {
     return await apiCall('records', 'delete_cor', 'POST', { id: id });
   },
+  async corRoster(schoolYear) {
+    const data = await apiGet('records', 'cor_roster', schoolYear ? { school_year: schoolYear } : {});
+    return {
+      schoolYear: data.school_year || '',
+      currentSchoolYear: data.current_school_year || '',
+      offset: data.offset || 0,
+      sections: data.sections || [],
+    };
+  },
+  async corStudents() {
+    const data = await apiGet('records', 'cor_students');
+    return data.students || [];
+  },
+  async setCorEnrollment(body) {
+    return await apiCall('records', 'cor_roster_set', 'POST', body);
+  },
 };
 
 const PrismLessons = {
@@ -1759,16 +1793,6 @@ const PrismAdmin = {
   },
   async deleteUser(id) {
     return await apiCall('profile', 'delete_user', 'POST', { id });
-  },
-  async getInviteCodes() {
-    const data = await apiGet('profile', 'get_invite_codes');
-    return data.codes || [];
-  },
-  async createInvite() {
-    return await apiCall('profile', 'create_invite', 'POST');
-  },
-  async deleteInvite(code) {
-    return await apiCall('profile', 'delete_invite', 'POST', { code });
   },
   async setUserEmail(id, email) {
     return await apiCall('profile', 'set_user_email', 'POST', { id, email });
@@ -2591,5 +2615,3 @@ function prismBannerMount(el, scope, opts) {
 }
 
 document.addEventListener('click', function () { prismBannerClose(); });
-
-console.log('[PRISM] api.js loaded — API base:', window.__PRISM_API_BASE__);

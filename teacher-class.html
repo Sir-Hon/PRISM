@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM - Subject workspace</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=52"/>
+  <link rel="stylesheet" href="portal.css?v=55"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     :root { --t:#10b981; --t-dark:#059669; --t-light:#d1fae5; --t-mid:#6ee7b7; }
@@ -514,6 +514,9 @@
     @media(max-width:1023px){
       .tc-topbar .topbar-name { display:none; }
     }
+    @media(max-width:380px){
+      .tc-back { display:none; }
+    }
     @media(max-width:640px){
       .stats-row{grid-template-columns:1fr 1fr;}
       .tc-topbar { padding:0 .5rem; gap:.3rem; }
@@ -522,7 +525,12 @@
       .tc-code { font-size:.72rem; letter-spacing:.04em; }
       .tc-topbar .topbar-logo { display:none; }
       .tc-code { display:none; }
-      .tc-bar-class { min-width:0; }
+      .tc-bar-class { min-width:0; gap:.1rem; overflow:hidden; }
+      .tc-gem, .tc-course { display:none; }
+      .sheet-back, .browse-back { min-height:40px; }
+      .col-x, .row-x { min-width:30px; min-height:30px; font-size:1rem; }
+      .tc-back, .tc-icon-btn { width:32px; height:36px; flex-shrink:0; }
+      .tc-bar-class h1 { flex:1 1 0; padding:0 .2rem; }
       .sub-tab { padding:.5rem .7rem; font-size:.82rem; }
       .cw-bar { flex-wrap:wrap; }
       .cw-search { min-width:0; width:100%; }
@@ -631,9 +639,9 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=70"></script>
-<script src="script.js?v=25"></script>
-<script src="portal-sidebar.js?v=42"></script>
+<script src="api.js?v=72"></script>
+<script src="script.js?v=26"></script>
+<script src="portal-sidebar.js?v=43"></script>
 <div class="topbar tc-topbar">
   <a class="topbar-logo" href="teacher.html"><div class="topbar-logo-gem"><img src="Prismcrys.png" style="width:100%;height:100%;object-fit:contain;display:block;" alt="PRISM"/></div>PRISM</a>
   <div class="tc-bar-class">
@@ -916,7 +924,7 @@
   </main>
 </div>
 
-<script src="pages/teacher-class.js?v=66"></script>
+<script src="pages/teacher-class.js?v=67"></script>
 <script src="pages/quizgrades.js?v=19"></script>
 <script src="pages/sheets.js?v=16"></script>
 </body>

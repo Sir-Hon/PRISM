@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM - Admin Dashboard</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=52"/>
+  <link rel="stylesheet" href="portal.css?v=55"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     :root { --a:#f59e0b; --a-dark:#d97706; --a-light:#fef3c7; --a-mid:#fcd34d; }
@@ -97,23 +97,6 @@
     .icon-btn.red   { border-color:#fca5a5; color:#ef4444; }
     .icon-btn.red:hover { background:#ef4444; color:white; border-color:#ef4444; }
 
-    /* invite codes */
-    .invite-grid { display:flex; flex-direction:column; margin-top:.7rem; }
-    .invite-row { background:#fff; border:1px solid #fde68a; border-bottom:none; }
-    .invite-row:first-child { border-radius:12px 12px 0 0; }
-    .invite-row:last-child { border-bottom:1px solid #fde68a; border-radius:0 0 12px 12px; }
-    .invite-row:only-child { border-radius:12px; }
-    .invite-row-main { display:flex; align-items:center; gap:.75rem; padding:.8rem 1rem; flex-wrap:wrap; }
-    .invite-code { font-family:'DM Sans',sans-serif; font-weight:800; letter-spacing:.06em; color:var(--a-dark); min-width:7.2rem; }
-    .invite-name { background:none; border:none; padding:0; color:#b45309; font-weight:700; cursor:pointer; font-family:'DM Sans',sans-serif; font-size:.92rem; text-align:left; }
-    .invite-name:hover, .invite-name.open { text-decoration:underline; }
-    .invite-unused, .invite-missing { color:#9ca3af; font-size:.85rem; }
-    .invite-when { margin-left:auto; color:#9ca3af; font-size:.78rem; }
-    .invite-teacher-info { list-style:none; margin:0; padding:0 1rem .9rem 1rem; display:grid; gap:.35rem; }
-    .invite-teacher-info li { display:flex; gap:.8rem; font-size:.88rem; color:#374151; }
-    .invite-teacher-info span { width:7.2rem; flex-shrink:0; color:#9ca3af; font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; padding-top:.15rem; }
-    .invite-empty { color:#9ca3af; font-size:.9rem; margin:0; }
-    .invite-code-text { font-family:'DM Sans',sans-serif; font-size:1.3rem; font-weight:800; color:var(--a-dark); letter-spacing:.08em; margin:.3rem 0; display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; }
     .inv-role { font-size:.7rem; font-weight:700; padding:2px 8px; border-radius:20px; display:inline-block; margin-bottom:.3rem; }
     .inv-role.teacher { background:rgba(16,185,129,.12); color:#065f46; }
     .inv-role.admin   { background:rgba(245,158,11,.15); color:#92400e; }
@@ -198,9 +181,9 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=70"></script>
-<script src="script.js?v=25"></script>
-<script src="portal-sidebar.js?v=42"></script>
+<script src="api.js?v=72"></script>
+<script src="script.js?v=26"></script>
+<script src="portal-sidebar.js?v=43"></script>
 <div class="topbar">
   <a class="topbar-logo" href="admin.html"><div class="topbar-logo-gem"><img src="Prismcrys.png" style="width:100%;height:100%;object-fit:contain;display:block;" alt="PRISM"/></div>PRISM</a>
   <div class="topbar-spacer"></div>

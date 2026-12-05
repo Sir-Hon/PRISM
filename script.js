@@ -82,7 +82,7 @@
   }
   if (typeof prismMarkVisit === 'function') prismMarkVisit();
 
-  // Cover the page body with the loader. The sidebar stays hidden until its menu is filled.
+  // Cover the main area with the loader. The sidebar stays where it is.
   document.documentElement.classList.add('prism-loading');
   window.__prismAuthReady = false;
 

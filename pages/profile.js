@@ -688,7 +688,7 @@ function renderSubjectProgress() {
     return '<div class="subject-row" style="margin-bottom:1rem;">'
       + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.35rem;">'
       + '<div style="display:flex;align-items:center;gap:.5rem;font-size:.9rem;font-weight:600;color:#16132b;">'
-      + '<div style="width:10px;height:10px;border-radius:50%;background:'+s.color+';flex-shrink:0;"></div>'+s.subject+'</div>'
+      + '<div style="width:10px;height:10px;border-radius:50%;background:'+s.color+';flex-shrink:0;"></div>'+prismEscHtml(s.subject)+'</div>'
       + '<span style="font-size:.78rem;color:#9ca3af;">'+pct+'%</span></div>'
       + '<div style="height:8px;background:#f0ecff;border-radius:20px;overflow:hidden;">'
       + '<div style="height:100%;width:'+pct+'%;background:'+s.color+';border-radius:20px;transition:width .6s ease;"></div>'
@@ -763,8 +763,8 @@ function renderQuizStatus() {
     return '<div style="display:flex;align-items:center;gap:.8rem;padding:.75rem 0;border-bottom:1px solid #f5f3ff;">'
       + '<div style="width:34px;height:34px;border-radius:9px;background:'+badgeBg+';display:flex;align-items:center;justify-content:center;font-size:.85rem;flex-shrink:0;"></div>'
       + '<div style="flex:1;min-width:0;">'
-      + '<div style="font-weight:700;font-size:.88rem;color:#16132b;">'+q.title+'</div>'
-      + '<div style="font-size:.74rem;color:#9ca3af;">'+(q.subjectName||'')+(q.due?' · Due '+q.due:'')+(isDone?' · Score: '+scores[q.id]+'/'+q.totalPoints:'')+'</div>'
+      + '<div style="font-weight:700;font-size:.88rem;color:#16132b;">'+prismEscHtml(q.title)+'</div>'
+      + '<div style="font-size:.74rem;color:#9ca3af;">'+prismEscHtml(q.subjectName||'')+(q.due?' · Due '+q.due:'')+(isDone?' · Score: '+scores[q.id]+'/'+q.totalPoints:'')+'</div>'
       + '</div>'
       + '<span style="font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:20px;background:'+badgeBg+';color:'+badgeC+';">'+badge+'</span>'
       + '</div>';
@@ -814,8 +814,8 @@ function renderAssignments() {
     return '<div class="asgn-row" style="display:flex;align-items:center;gap:.8rem;padding:.8rem 0;border-bottom:1px solid #f5f3ff;">'
       + '<div style="width:36px;height:36px;border-radius:10px;background:'+(overdue?'#fee2e2':'#ede9fe')+';display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;">'+(icons[a.type]||'')+'</div>'
       + '<div style="flex:1;min-width:0;">'
-      + '<div style="font-weight:700;font-size:.9rem;color:#16132b;">'+a.title+'</div>'
-      + '<div style="font-size:.75rem;color:#9ca3af;">'+a.subject+'</div>'
+      + '<div style="font-weight:700;font-size:.9rem;color:#16132b;">'+prismEscHtml(a.title)+'</div>'
+      + '<div style="font-size:.75rem;color:#9ca3af;">'+prismEscHtml(a.subject)+'</div>'
       + '</div>'
       + (a.due ? '<div style="font-size:.75rem;font-weight:700;white-space:nowrap;color:'+(overdue?'#ef4444':'#9ca3af')+'">'+(overdue?' Overdue':'Due '+a.due)+'</div>' : '')
       + '</div>';
@@ -885,8 +885,8 @@ function renderActivity(profile) {
   container.innerHTML = activities.slice(0,8).map(function(a) {
     return '<div style="display:flex;align-items:flex-start;gap:.8rem;padding:.8rem 0;border-bottom:1px solid #f5f3ff;">'
       + '<div style="width:8px;height:8px;border-radius:50%;background:'+a.color+';flex-shrink:0;margin-top:.55rem;"></div>'
-      + '<div style="flex:1;min-width:0;"><div style="font-size:.88rem;font-weight:600;color:#16132b;line-height:1.4;">'+a.text+'</div>'
-      + '<div style="font-size:.75rem;color:#9ca3af;margin-top:.1rem;">'+a.sub+'</div></div></div>';
+      + '<div style="flex:1;min-width:0;"><div style="font-size:.88rem;font-weight:600;color:#16132b;line-height:1.4;">'+prismEscHtml(a.text)+'</div>'
+      + '<div style="font-size:.75rem;color:#9ca3af;margin-top:.1rem;">'+prismEscHtml(a.sub)+'</div></div></div>';
   }).join('');
 }
 

@@ -21,7 +21,23 @@ if ($method === 'GET' && $action === 'catalog') {
         'colleges' => prism_ctu_programs_by_college(),
         'years' => ['1', '2', '3', '4'],
         'sections' => ['A', 'B', 'C', 'D', 'E', 'F'],
+        'current_school_year' => prism_roster_school_year_now()[1],
     ]);
+}
+
+if ($method === 'GET' && $action === 'sections') {
+    try {
+        $listed = prism_roster_sections(
+            $db,
+            (string) ($_GET['college'] ?? ''),
+            (string) ($_GET['program'] ?? ''),
+            (string) ($_GET['school_year'] ?? '')
+        );
+    } catch (Throwable $e) {
+        error_log('PRISM roster sections: ' . $e->getMessage());
+        fail('The sections could not be loaded. ' . $e->getMessage(), 500);
+    }
+    ok($listed);
 }
 
 if ($method === 'GET' && $action === 'list') {
@@ -40,7 +56,8 @@ if ($method === 'GET' && $action === 'list') {
             (string) ($_GET['program'] ?? ''),
             (string) ($_GET['year'] ?? ''),
             (string) ($_GET['section'] ?? ''),
-            $see
+            $see,
+            (string) ($_GET['school_year'] ?? '')
         );
     } catch (Throwable $e) {
         error_log('PRISM roster list: ' . $e->getMessage());

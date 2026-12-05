@@ -35,6 +35,7 @@
     ['announcements', 'Announcements']
   ];
   var canViewPasswords = false;
+  var openRosterSection = null;
   var catalog = { colleges: {}, years: ['1', '2', '3', '4'], sections: ['A', 'B', 'C', 'D', 'E', 'F'] };
   var collegeNames = { CoED: 'College of Education', CoTE: 'College of Technology' };
 
@@ -91,11 +92,156 @@
     fillSelect(document.getElementById('f-college'), colleges, 'All colleges', collegeLabel);
     fillSelect(document.getElementById('tf-college'), colleges, 'All colleges', collegeLabel);
     fillSelect(document.getElementById('a-year'), catalog.years, 'Choose', function (year) { return 'Year ' + year; });
-    fillSelect(document.getElementById('f-year'), catalog.years, 'All years', function (year) { return 'Year ' + year; });
     fillSelect(document.getElementById('a-section'), catalog.sections, 'Choose');
-    fillSelect(document.getElementById('f-section'), catalog.sections, 'All sections');
     fillSelect(document.getElementById('a-program'), [], 'Choose a college first');
     fillSelect(document.getElementById('f-program'), programsFor(''), 'All programs');
+    fillAcademicYears(catalog.currentSchoolYear);
+  }
+
+  function schoolYearStart(value) {
+    var match = /^(\d{4})-(\d{4})$/.exec(String(value || '').trim());
+    return match ? parseInt(match[1], 10) : null;
+  }
+
+  function fallbackSchoolYear() {
+    var now = new Date();
+    var start = now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1;
+    return start + '-' + (start + 1);
+  }
+
+  function academicYearLabel(year, offset) {
+    if (offset === 0) return year + ' (current)';
+    if (offset === 1) return year + ' (next)';
+    if (offset === -1) return year + ' (previous)';
+    return year;
+  }
+
+  function fillAcademicYears(current) {
+    var select = document.getElementById('f-ay');
+    if (!select) return;
+    var base = schoolYearStart(current) || schoolYearStart(fallbackSchoolYear());
+    var keep = select.value || (base + '-' + (base + 1));
+    select.textContent = '';
+    for (var offset = -3; offset <= 3; offset++) {
+      var year = (base + offset) + '-' + (base + offset + 1);
+      var opt = document.createElement('option');
+      opt.value = year;
+      opt.textContent = academicYearLabel(year, offset);
+      select.appendChild(opt);
+    }
+    select.value = keep;
+    if (!select.value) select.value = base + '-' + (base + 1);
+  }
+
+  function rosterSectionColor(program) {
+    var colors = ['#d97706', '#7c3aed', '#0f766e', '#b45309', '#1d4ed8', '#be123c'];
+    var n = 0;
+    String(program || '').split('').forEach(function (ch) { n = (n + ch.charCodeAt(0)) % colors.length; });
+    return colors[n];
+  }
+
+  function showRosterStudents(open) {
+    var cards = document.getElementById('roster-sections');
+    var students = document.getElementById('roster-students');
+    if (cards) cards.hidden = !!open;
+    if (students) students.hidden = !open;
+    var title = document.getElementById('roster-section-title');
+    if (title) title.textContent = open && openRosterSection ? openRosterSection.label : '';
+  }
+
+  function renderRosterCards(sections) {
+    var host = document.getElementById('roster-sections');
+    if (!host) return;
+    host.textContent = '';
+    if (!sections.length) {
+      var empty = document.createElement('p');
+      empty.className = 'gc-empty';
+      empty.textContent = 'No sections for this academic year.';
+      host.appendChild(empty);
+      return;
+    }
+    var collegeFilter = document.getElementById('f-college').value;
+    var lastProgram = '';
+    var grid = null;
+    sections.forEach(function (section) {
+      if (section.program !== lastProgram) {
+        lastProgram = section.program;
+        var head = document.createElement('h3');
+        head.className = 'roster-program';
+        head.textContent = section.program;
+        host.appendChild(head);
+        grid = document.createElement('div');
+        grid.className = 'gc-grid';
+        host.appendChild(grid);
+      }
+      var card = document.createElement('div');
+      card.className = 'gc-card gc-card-edit';
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.innerHTML = '<div class="gc-card-top"><div class="gc-card-title"></div></div><div class="gc-card-body"><div class="gc-meta"></div></div>';
+      var top = card.querySelector('.gc-card-top');
+      var color = rosterSectionColor(section.program);
+      top.style.background = typeof prismPatternFill === 'function'
+        ? prismPatternFill(color, 'roster:' + section.label)
+        : color;
+      card.querySelector('.gc-card-title').textContent = section.label;
+      var n = section.count || 0;
+      var meta = n + (n === 1 ? ' student' : ' students');
+      var college = collegeNames[section.college] || section.college || '';
+      if (!collegeFilter && college) meta = college + ' · ' + meta;
+      card.querySelector('.gc-meta').textContent = meta;
+      if (typeof prismBannerMount === 'function') {
+        var scope = typeof prismAdoptLocalSectionBanner === 'function'
+          ? prismAdoptLocalSectionBanner(section.label)
+          : ('section-' + encodeURIComponent(section.label));
+        prismBannerMount(top, scope, {});
+        var custom = top.querySelector('.banner-custom');
+        if (custom) card.appendChild(custom);
+      }
+      function openCard() {
+        openRosterSection = section;
+        page = 1;
+        var q = document.getElementById('q');
+        if (q) q.value = '';
+        showRosterStudents(true);
+        load().catch(function (e) { showError(e.message); });
+      }
+      card.addEventListener('click', function (ev) {
+        if (ev.target.closest && ev.target.closest('.banner-custom')) return;
+        openCard();
+      });
+      card.addEventListener('keydown', function (ev) {
+        if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === card) { ev.preventDefault(); openCard(); }
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  async function loadSections() {
+    showError('');
+    showRosterStudents(false);
+    var data = await PrismRoster.sections({
+      college: document.getElementById('f-college').value,
+      program: document.getElementById('f-program').value,
+      school_year: (document.getElementById('f-ay') || {}).value || ''
+    });
+    rosterYearNote(data);
+    renderRosterCards(data.sections || []);
+  }
+
+  function rosterYearNote(data) {
+    var note = document.getElementById('roster-ay-note');
+    if (!note) return;
+    var offset = data && data.offset ? data.offset : 0;
+    if (!offset) {
+      note.hidden = true;
+      note.textContent = '';
+      return;
+    }
+    note.hidden = false;
+    note.textContent = offset > 0
+      ? 'Year levels for ' + data.school_year + '. Each academic year moves a section up by one, through year 4.'
+      : 'Year levels for ' + data.school_year + '. Sections are shown as they stood in that academic year.';
   }
 
   function passwordCell(secret) {
@@ -147,18 +293,22 @@
   }
 
   async function load() {
+    if (!openRosterSection) return loadSections();
     showError('');
+    showRosterStudents(true);
     var data = await PrismRoster.list(
       document.getElementById('q').value.trim(),
       '',
       page,
       {
-        college: document.getElementById('f-college').value,
-        program: document.getElementById('f-program').value,
-        year: document.getElementById('f-year').value,
-        section: document.getElementById('f-section').value
+        college: openRosterSection.college || '',
+        program: openRosterSection.program || '',
+        year: openRosterSection.year || '',
+        section: openRosterSection.letter || '',
+        school_year: (document.getElementById('f-ay') || {}).value || ''
       }
     );
+    rosterYearNote(data);
     canViewPasswords = !!data.can_view_passwords;
     pages = data.pages || 1;
     page = data.page || 1;
@@ -183,7 +333,8 @@
       body.appendChild(tr);
     });
     if (!(data.rows || []).length) {
-      body.appendChild(emptyRow('No students in this category.', 9));
+      var q = document.getElementById('q').value.trim();
+      body.appendChild(emptyRow(q ? 'No students in this section match that search.' : 'No students in this section.', 9));
     }
   }
 
@@ -438,7 +589,7 @@
     if (row.program && programs.indexOf(row.program) === -1) programs.push(row.program);
     fillSelect(document.getElementById('a-program'), programs, college.value ? 'Choose' : 'Choose a college first');
     document.getElementById('a-program').value = row.program || '';
-    document.getElementById('a-year').value = row.year || '';
+    document.getElementById('a-year').value = row.placed_year || row.year || '';
     document.getElementById('a-section').value = row.section || '';
   }
 
@@ -556,13 +707,15 @@
   });
   document.getElementById('f-college').addEventListener('change', function () {
     fillSelect(document.getElementById('f-program'), programsFor(this.value), 'All programs');
+    openRosterSection = null;
     page = 1;
-    load().catch(function (e) { showError(e.message); });
+    loadSections().catch(function (e) { showError(e.message); });
   });
-  ['f-program', 'f-year', 'f-section'].forEach(function (id) {
+  ['f-ay', 'f-program'].forEach(function (id) {
     document.getElementById(id).addEventListener('change', function () {
+      openRosterSection = null;
       page = 1;
-      load().catch(function (e) { showError(e.message); });
+      loadSections().catch(function (e) { showError(e.message); });
     });
   });
   document.getElementById('tf-college').addEventListener('change', function () {
@@ -705,6 +858,11 @@
     } catch (e) { showError(e.message); }
   });
 
+  document.getElementById('roster-back').addEventListener('click', function () {
+    openRosterSection = null;
+    page = 1;
+    loadSections().catch(function (e) { showError(e.message); });
+  });
   document.getElementById('btn-search').addEventListener('click', function () {
     page = 1;
     load().catch(function (e) { showError(e.message); });
@@ -765,6 +923,7 @@
       catalog.colleges = data.colleges || {};
       catalog.years = data.years || catalog.years;
       catalog.sections = data.sections || catalog.sections;
+      catalog.currentSchoolYear = data.current_school_year || '';
       applyCatalog();
     });
     var listReady = load();

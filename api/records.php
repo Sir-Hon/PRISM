@@ -12,7 +12,7 @@ if (($user['role'] ?? '') === 'admin') {
 }
 
 function prism_records_schema_flag(): string {
-    return sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'prism-records-schema-v2-' . substr(hash('sha256', DB_HOST . '|' . DB_NAME), 0, 16) . '.ok';
+    return sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'prism-records-schema-v3-' . substr(hash('sha256', DB_HOST . '|' . DB_NAME), 0, 16) . '.ok';
 }
 
 function prism_sheet_tables($db, $force = false) {
@@ -55,6 +55,22 @@ function prism_sheet_tables($db, $force = false) {
     } catch (PDOException $e) {
         error_log('student_cors charset: ' . $e->getMessage());
     }
+    // Admin changes to who is enrolled in a section for one academic year. Only the
+    // differences from each student's placement are stored (see prism_cor_roster_build).
+    $db->exec(
+        'CREATE TABLE IF NOT EXISTS cor_roster_overrides (
+            school_year VARCHAR(20) NOT NULL,
+            student_id VARCHAR(50) NOT NULL,
+            program VARCHAR(40) NOT NULL,
+            year_level TINYINT NOT NULL,
+            section_letter CHAR(1) NOT NULL,
+            enrolled TINYINT(1) NOT NULL DEFAULT 1,
+            updated_by VARCHAR(50) NOT NULL,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (school_year, student_id, program, year_level, section_letter),
+            KEY idx_cor_roster_section (school_year, program, year_level, section_letter)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
     @file_put_contents(prism_records_schema_flag(), '1');
     $done = true;
 }
@@ -842,6 +858,216 @@ if ($method === 'POST' && $action === 'delete_cor') {
     $stmt->execute([$id]);
     if ($stmt->rowCount() < 1) fail('Certificate not found', 404);
     ok(['deleted' => $id]);
+}
+
+// ── Section rosters for one academic year ───────────────────────────────
+// A student's profile keeps one placement, such as "BSIT 2-A", that is true for the current
+// academic year. For another year the year level shifts by the difference: next year a
+// current 1st year is a 2nd year, last year a current 2nd year was a 1st year. Anyone who would
+// fall outside years 1-4 is not part of that year. Admin changes (dropped, shifted, newly
+// enrolled) are kept per academic year in cor_roster_overrides.
+
+/** [start year, 'YYYY-YYYY'] for today. The academic year turns over in June. */
+function prism_current_school_year(): array {
+    $year = (int) date('Y');
+    $start = ((int) date('n') >= 6) ? $year : $year - 1;
+    return [$start, $start . '-' . ($start + 1)];
+}
+
+function prism_cor_parse_year(string $raw): ?int {
+    if (!preg_match('/^(\d{4})-(\d{4})$/', $raw, $m)) return null;
+    $start = (int) $m[1];
+    if ((int) $m[2] !== $start + 1 || $start < 2000 || $start > 2100) return null;
+    return $start;
+}
+
+/** The section a student sits in during the year that is $offset years from now, or null. */
+function prism_cor_derived(string $section, int $offset): ?array {
+    $section = trim($section);
+    if (!preg_match('/^(.*) ([1-4])-([A-F])$/', $section, $m) && !preg_match('/^(.*) ([1-4])([A-F])$/', $section, $m)) return null;
+    $program = trim($m[1]);
+    $year = (int) $m[2] + $offset;
+    if ($program === '' || $year < 1 || $year > 4) return null;
+    return [$program, $year, $m[3]];
+}
+
+function prism_cor_key(array $place): string {
+    return $place[0] . '|' . (int) $place[1] . '|' . $place[2];
+}
+
+function prism_cor_label(array $place): string {
+    return $place[0] . ' ' . (int) $place[1] . '-' . $place[2];
+}
+
+function prism_cor_roster_build(PDO $db, string $schoolYear, int $offset): array {
+    $students = [];
+    $rows = $db->query("SELECT id, name, section, (avatar IS NOT NULL AND avatar <> '') AS has_avatar FROM users WHERE role = 'student'")->fetchAll();
+    foreach ($rows as $row) $students[(string) $row['id']] = $row;
+
+    $sections = [];
+    $touch = function (array $place) use (&$sections): string {
+        $key = prism_cor_key($place);
+        if (!isset($sections[$key])) {
+            $sections[$key] = [
+                'program' => $place[0], 'year' => (int) $place[1], 'letter' => $place[2],
+                'label' => prism_cor_label($place), 'members' => [],
+            ];
+        }
+        return $key;
+    };
+
+    $derived = [];
+    foreach ($students as $id => $student) {
+        $place = prism_cor_derived((string) $student['section'], $offset);
+        if (!$place) continue;
+        $key = $touch($place);
+        $derived[$id] = $key;
+        $sections[$key]['members'][$id] = [
+            'id' => (string) $id, 'name' => (string) $student['name'], 'enrolled' => true, 'added' => false,
+            'has_avatar' => (int) $student['has_avatar'],
+        ];
+    }
+
+    $stmt = $db->prepare('SELECT student_id, program, year_level, section_letter, enrolled FROM cor_roster_overrides WHERE school_year = ?');
+    $stmt->execute([$schoolYear]);
+    foreach ($stmt->fetchAll() as $o) {
+        $id = (string) $o['student_id'];
+        if (!isset($students[$id])) continue;
+        $place = [(string) $o['program'], (int) $o['year_level'], (string) $o['section_letter']];
+        $key = $touch($place);
+        $enrolled = (int) $o['enrolled'] === 1;
+        if (isset($derived[$id]) && $derived[$id] === $key) {
+            $sections[$key]['members'][$id]['enrolled'] = $enrolled;
+        } elseif ($enrolled) {
+            $sections[$key]['members'][$id] = [
+                'id' => (string) $id, 'name' => (string) $students[$id]['name'], 'enrolled' => true, 'added' => true,
+                'has_avatar' => (int) $students[$id]['has_avatar'],
+            ];
+        }
+    }
+
+    $out = [];
+    foreach ($sections as $section) {
+        if (!$section['members']) continue;
+        $section['members'] = array_values($section['members']);
+        $out[] = $section;
+    }
+    usort($out, function ($a, $b) {
+        return [$a['program'], $a['year'], $a['letter']] <=> [$b['program'], $b['year'], $b['letter']];
+    });
+    return $out;
+}
+
+// Every student, for the one-student picker and for adding someone to a section. This lives
+// here so an admin who may only handle certificates does not also need the Users permission.
+if ($method === 'GET' && $action === 'cor_students') {
+    if ($user['role'] !== 'admin') fail('Forbidden', 403);
+    $rows = $db->query("SELECT id, name, section, (avatar IS NOT NULL AND avatar <> '') AS has_avatar FROM users WHERE role = 'student' ORDER BY name")->fetchAll();
+    $students = [];
+    foreach ($rows as $row) {
+        $students[] = [
+            'id' => (string) $row['id'],
+            'name' => (string) $row['name'],
+            'section' => (string) ($row['section'] ?? ''),
+            'has_avatar' => (int) $row['has_avatar'],
+        ];
+    }
+    ok(['students' => $students]);
+}
+
+if ($method === 'GET' && $action === 'cor_roster') {
+    if ($user['role'] !== 'admin') fail('Forbidden', 403);
+    list($currentStart, $currentYear) = prism_current_school_year();
+    $schoolYear = trim((string) ($_GET['school_year'] ?? ''));
+    if ($schoolYear === '') $schoolYear = $currentYear;
+    $start = prism_cor_parse_year($schoolYear);
+    if ($start === null) fail('Enter a school year like 2026-2027');
+    $offset = $start - $currentStart;
+    ok([
+        'school_year' => $schoolYear,
+        'current_school_year' => $currentYear,
+        'offset' => $offset,
+        'sections' => prism_cor_roster_build($db, $schoolYear, $offset),
+    ]);
+}
+
+if ($method === 'POST' && $action === 'cor_roster_set') {
+    if ($user['role'] !== 'admin') fail('Forbidden', 403);
+    require_once __DIR__ . '/security_lib.php';
+    prism_require_fine($db, $user, 'cor.send');
+    $b = getBody();
+    $schoolYear = trim((string) ($b['school_year'] ?? ''));
+    $start = prism_cor_parse_year($schoolYear);
+    if ($start === null) fail('Enter a school year like 2026-2027');
+    $program = trim((string) ($b['program'] ?? ''));
+    if (!preg_match('/^[A-Za-z][A-Za-z0-9-]{0,39}$/', $program)) fail('Choose a program');
+    $year = (int) ($b['year'] ?? 0);
+    if ($year < 1 || $year > 4) fail('Choose a year level');
+    $letter = strtoupper(trim((string) ($b['section'] ?? '')));
+    if (!preg_match('/^[A-F]$/', $letter)) fail('Choose a block');
+    $studentId = trim((string) ($b['student_id'] ?? ''));
+    $enroll = !empty($b['enrolled']);
+
+    $stu = $db->prepare("SELECT id, name, section FROM users WHERE id = ? AND role = 'student'");
+    $stu->execute([$studentId]);
+    $student = $stu->fetch();
+    if (!$student) fail('That student is not on the roster', 404);
+
+    list($currentStart) = prism_current_school_year();
+    $derived = prism_cor_derived((string) $student['section'], $start - $currentStart);
+    $derivedKey = $derived ? prism_cor_key($derived) : null;
+    $target = [$program, $year, $letter];
+    $targetKey = prism_cor_key($target);
+
+    $db->beginTransaction();
+    try {
+        $existing = $db->prepare('SELECT program, year_level, section_letter, enrolled FROM cor_roster_overrides WHERE school_year = ? AND student_id = ? FOR UPDATE');
+        $existing->execute([$schoolYear, $student['id']]);
+        $grayDerived = false;
+        $movedElsewhere = false;
+        $addedHere = false;
+        foreach ($existing->fetchAll() as $o) {
+            $key = prism_cor_key([(string) $o['program'], (int) $o['year_level'], (string) $o['section_letter']]);
+            $on = (int) $o['enrolled'] === 1;
+            if (!$on && $key === $derivedKey) $grayDerived = true;
+            if ($on && $key !== $derivedKey) $movedElsewhere = true;
+            if ($on && $key === $targetKey) $addedHere = true;
+        }
+        $enrolledHere = $addedHere || ($derivedKey === $targetKey && !$grayDerived && !$movedElsewhere);
+        $wasInDerived = $derived && !$grayDerived && !$movedElsewhere;
+
+        if (!$enroll && !$enrolledHere) {
+            $db->rollBack();
+            fail('That student is not enrolled in this section.');
+        }
+
+        $db->prepare('DELETE FROM cor_roster_overrides WHERE school_year = ? AND student_id = ?')->execute([$schoolYear, $student['id']]);
+        $ins = $db->prepare(
+            'INSERT INTO cor_roster_overrides (school_year, student_id, program, year_level, section_letter, enrolled, updated_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?)'
+        );
+        $movedFrom = '';
+        if ($enroll) {
+            if ($derivedKey !== $targetKey) {
+                $ins->execute([$schoolYear, $student['id'], $program, $year, $letter, 1, $user['id']]);
+                if ($derived) {
+                    $ins->execute([$schoolYear, $student['id'], $derived[0], $derived[1], $derived[2], 0, $user['id']]);
+                    if ($wasInDerived) $movedFrom = prism_cor_label($derived);
+                }
+            }
+        } elseif ($derived) {
+            $ins->execute([$schoolYear, $student['id'], $derived[0], $derived[1], $derived[2], 0, $user['id']]);
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        if ($e instanceof PDOException) {
+            error_log('PRISM cor roster: ' . $e->getMessage());
+            fail('Could not update the section', 500);
+        }
+        throw $e;
+    }
+    ok(['enrolled' => $enroll, 'moved_from' => $movedFrom, 'label' => prism_cor_label($target)]);
 }
 
 fail('Unknown action', 404);

@@ -567,6 +567,30 @@ function prism_store_login_secret(PDO $db, string $table, string $idColumn, stri
     $db->prepare('UPDATE `' . $table . '` SET login_secret = ? WHERE `' . $idColumn . '` = ?')->execute([$plain, $id]);
 }
 
+/** [start year, 'YYYY-YYYY']. The academic year turns over in June, same as certificates. */
+function prism_roster_school_year_now(): array {
+    $year = (int) date('Y');
+    $start = ((int) date('n') >= 6) ? $year : $year - 1;
+    return [$start, $start . '-' . ($start + 1)];
+}
+
+/** How many year levels to add for the chosen academic year. Next year is +1, the year before is -1. */
+function prism_roster_year_offset(string $schoolYear): int {
+    if (!preg_match('/^(\d{4})-(\d{4})$/', trim($schoolYear), $m)) {
+        return 0;
+    }
+    $start = (int) $m[1];
+    if ((int) $m[2] !== $start + 1 || $start < 2000 || $start > 2100) {
+        return 0;
+    }
+    list($current) = prism_roster_school_year_now();
+    $offset = $start - $current;
+    if ($offset < -6 || $offset > 6) {
+        return 0;
+    }
+    return $offset;
+}
+
 function prism_roster_public_row(array $row, bool $withSecret = false): array {
     $year = '';
     $section = strtoupper((string) ($row['section_letter'] ?? ''));
@@ -599,10 +623,11 @@ function prism_roster_public_row(array $row, bool $withSecret = false): array {
     return $out;
 }
 
-function prism_roster_list(PDO $db, string $q, string $status, int $page, int $perPage, string $college = '', string $program = '', string $year = '', string $section = '', bool $withSecret = false): array {
+function prism_roster_list(PDO $db, string $q, string $status, int $page, int $perPage, string $college = '', string $program = '', string $year = '', string $section = '', bool $withSecret = false, string $schoolYear = ''): array {
     prism_ensure_student_roster($db);
     $page = max(1, $page);
     $perPage = min(50, max(1, $perPage));
+    $offset = prism_roster_year_offset($schoolYear);
     $where = ' WHERE 1=1';
     $params = [];
     if ($q !== '') {
@@ -622,9 +647,28 @@ function prism_roster_list(PDO $db, string $q, string $status, int $page, int $p
         $where .= ' AND course = ?';
         $params[] = $program;
     }
-    if (preg_match('/^[1-4]$/', $year)) {
-        $where .= ' AND year_level LIKE ?';
-        $params[] = $year . '-%';
+    if ($offset !== 0 || preg_match('/^[1-4]$/', $year)) {
+        $storedYears = [];
+        for ($stored = 1; $stored <= 4; $stored++) {
+            $viewed = $stored + $offset;
+            if ($viewed < 1 || $viewed > 4) {
+                continue;
+            }
+            if (preg_match('/^[1-4]$/', $year) && (string) $viewed !== $year) {
+                continue;
+            }
+            $storedYears[] = (string) $stored;
+        }
+        if (!$storedYears) {
+            $where .= ' AND 1=0';
+        } else {
+            $bits = [];
+            foreach ($storedYears as $storedYear) {
+                $bits[] = 'year_level LIKE ?';
+                $params[] = $storedYear . '-%';
+            }
+            $where .= ' AND (' . implode(' OR ', $bits) . ')';
+        }
     }
     if (preg_match('/^[A-F]$/', $section)) {
         $where .= ' AND section_letter = ?';
@@ -650,10 +694,105 @@ function prism_roster_list(PDO $db, string $q, string $status, int $page, int $p
     $stmt->execute($params);
     $rows = [];
     foreach ($stmt->fetchAll() as $row) {
-        $rows[] = prism_roster_public_row($row, $withSecret);
+        $public = prism_roster_public_row($row, $withSecret);
+        $public['placed_year'] = $public['year'];
+        if ($offset !== 0 && preg_match('/^[1-4]$/', (string) $public['year'])) {
+            $viewed = (int) $public['year'] + $offset;
+            $public['year'] = (string) $viewed;
+            if ($public['section'] !== '') {
+                $public['year_level'] = $viewed . '-' . $public['section'];
+            }
+        }
+        $rows[] = $public;
     }
     $pages = max(1, (int) ceil($total / $perPage));
-    return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages, 'per_page' => $perPage];
+    list(, $currentYear) = prism_roster_school_year_now();
+    return [
+        'rows' => $rows,
+        'total' => $total,
+        'page' => $page,
+        'pages' => $pages,
+        'per_page' => $perPage,
+        'school_year' => $offset === 0 ? $currentYear : trim($schoolYear),
+        'current_school_year' => $currentYear,
+        'offset' => $offset,
+    ];
+}
+
+function prism_roster_sections(PDO $db, string $college, string $program, string $schoolYear): array {
+    prism_ensure_student_roster($db);
+    $offset = prism_roster_year_offset($schoolYear);
+    $where = ' WHERE 1=1';
+    $params = [];
+    $college = trim($college);
+    $program = trim($program);
+    if ($college !== '') {
+        $where .= ' AND college = ?';
+        $params[] = $college;
+    }
+    if ($program !== '') {
+        $where .= ' AND course = ?';
+        $params[] = $program;
+    }
+    $storedYears = [];
+    for ($stored = 1; $stored <= 4; $stored++) {
+        $viewed = $stored + $offset;
+        if ($viewed >= 1 && $viewed <= 4) {
+            $storedYears[] = (string) $stored;
+        }
+    }
+    if (!$storedYears) {
+        $where .= ' AND 1=0';
+    } else {
+        $bits = [];
+        foreach ($storedYears as $storedYear) {
+            $bits[] = 'year_level LIKE ?';
+            $params[] = $storedYear . '-%';
+        }
+        $where .= ' AND (' . implode(' OR ', $bits) . ')';
+    }
+    $sql = 'SELECT college, course, year_level, section_letter, COUNT(*) AS n FROM student_roster'
+        . $where . ' GROUP BY college, course, year_level, section_letter';
+    $stmt = $db->prepare($sql);
+    $stmt->execute($params);
+    $grouped = [];
+    foreach ($stmt->fetchAll() as $row) {
+        if (!preg_match('/^([1-4])-([A-F])$/', strtoupper((string) $row['year_level']), $m)) {
+            continue;
+        }
+        $viewed = (int) $m[1] + $offset;
+        if ($viewed < 1 || $viewed > 4) {
+            continue;
+        }
+        $letter = strtoupper((string) ($row['section_letter'] ?? ''));
+        if (!preg_match('/^[A-F]$/', $letter)) {
+            $letter = $m[2];
+        }
+        $course = (string) $row['course'];
+        $key = (string) $row['college'] . '|' . $course . '|' . $viewed . '|' . $letter;
+        if (!isset($grouped[$key])) {
+            $grouped[$key] = [
+                'college' => (string) $row['college'],
+                'program' => $course,
+                'year' => (string) $viewed,
+                'letter' => $letter,
+                'label' => trim($course . ' ' . $viewed . '-' . $letter),
+                'count' => 0,
+            ];
+        }
+        $grouped[$key]['count'] += (int) $row['n'];
+    }
+    $sections = array_values($grouped);
+    usort($sections, function ($a, $b) {
+        return [$a['college'], $a['program'], $a['year'], $a['letter']] <=> [$b['college'], $b['program'], $b['year'], $b['letter']];
+    });
+    list(, $currentYear) = prism_roster_school_year_now();
+    return [
+        'sections' => $sections,
+        'school_year' => $offset === 0 ? $currentYear : trim($schoolYear),
+        'current_school_year' => $currentYear,
+        'offset' => $offset,
+    ];
 }
 
 function prism_insert_student_account(PDO $db, array $admin, array $in): void {

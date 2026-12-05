@@ -869,7 +869,7 @@ function QUIZ_finish() {
     '<div style="text-align:center;padding:2.5rem 2rem;">'
     +scoreDisplay
     +'<div style="font-size:1.05rem;font-weight:700;color:#16132b;margin-bottom:.4rem;">'+msg+'</div>'
-    +'<div style="font-size:.88rem;color:#6b7280;margin-bottom:1rem;">'+(q.title||'')+'</div>'
+    +'<div style="font-size:.88rem;color:#6b7280;margin-bottom:1rem;">'+prismEscHtml(q.title||'')+'</div>'
     +(hasSA?'<div style="font-size:.82rem;background:#fef3c7;color:#92400e;padding:.75rem 1rem;border-radius:10px;margin-bottom:1.5rem;text-align:left;line-height:1.6;">Your written answers were saved. Your teacher will review them and add those points.</div>':'')
     +(QUIZ_tabWarnings>0?'<div style="font-size:.78rem;background:#fee2e2;color:#dc2626;padding:.5rem 1rem;border-radius:10px;margin-bottom:1.5rem;">'+QUIZ_tabWarnings+' tab switch(es) recorded.</div>':'')
     +QUIZ_reviewBlock(q, QUIZ_userAnswers, null)
@@ -985,11 +985,11 @@ var STUDENT_ID = sessionStorage.getItem('prism_user_id') || 'student';
       card.innerHTML =
         '<div class="quiz-accent" style="background:'+subjectColor+'"></div>'
         + '<div class="quiz-card-body">'
-        + '<div class="quiz-kicker"><span class="quiz-kicker-subject">'+(classRow.subject || quiz.subjectName || 'Class')+'</span>'
+        + '<div class="quiz-kicker"><span class="quiz-kicker-subject">'+prismEscHtml(classRow.subject || quiz.subjectName || 'Class')+'</span>'
         + '<span class="quiz-kind">'+kindLabel+'</span>'
         + (score !== undefined ? buildScoreDisplay(quiz, score) : '')
         + '</div>'
-        + '<div class="quiz-title">'+quiz.title+'</div>'
+        + '<div class="quiz-title">'+prismEscHtml(quiz.title)+'</div>'
         + '<p class="quiz-meta">'+metaBits.join(' · ')+'</p>'
         + (status==='pending' ? '<p class="quiz-note">Unfinished — '+attCount+' of '+(maxAtts>0?maxAtts:'∞')+' attempt(s) used</p>' : '')
         + (maxAtts > 0 && status !== 'completed' && status !== 'pending' ? '<p class="quiz-note">Attempts: '+attCount+' / '+maxAtts+'</p>' : '')

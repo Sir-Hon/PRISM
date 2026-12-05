@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM — Security</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=52"/>
+  <link rel="stylesheet" href="portal.css?v=55"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     :root { --teacher:#10b981; --admin-c:#f59e0b; --student:#6366f1; }
@@ -66,49 +66,7 @@
     .form-msg.error   { color:#ef4444; }
     .form-msg.success { color:#10b981; }
 
-    /* -- INVITE CODES -- */
-    .invite-section { margin-top:2.2rem; padding-top:2rem; border-top:2px solid #f0ecff; }
-    .invite-heading { font-family:'DM Sans',sans-serif; font-size:1.1rem; font-weight:800; color:#16132b; margin-bottom:.4rem; display:flex; align-items:center; gap:.5rem; }
-    .invite-sub { font-size:.85rem; color:#9ca3af; margin-bottom:1.2rem; }
 
-    .invite-grid { display:flex; flex-direction:column; }
-    .invite-row { background:#fff; border:1px solid #e4dffa; border-bottom:none; }
-    .invite-row:first-child { border-radius:12px 12px 0 0; }
-    .invite-row:last-child { border-bottom:1px solid #e4dffa; border-radius:0 0 12px 12px; }
-    .invite-row:only-child { border-radius:12px; }
-    .invite-row-main { display:flex; align-items:center; gap:.75rem; padding:.8rem 1rem; flex-wrap:wrap; }
-    .invite-code { font-family:'DM Sans',sans-serif; font-weight:800; letter-spacing:.06em; color:#7c3aed; min-width:7.2rem; }
-    .invite-name { background:none; border:none; padding:0; color:#6d28d9; font-weight:700; cursor:pointer; font-family:'DM Sans',sans-serif; font-size:.92rem; text-align:left; }
-    .invite-name:hover, .invite-name.open { text-decoration:underline; }
-    .invite-unused, .invite-missing { color:#9ca3af; font-size:.85rem; }
-    .invite-when { margin-left:auto; color:#9ca3af; font-size:.78rem; }
-    .invite-teacher-info { list-style:none; margin:0; padding:0 1rem .9rem 1rem; display:grid; gap:.35rem; }
-    .invite-teacher-info li { display:flex; gap:.8rem; font-size:.88rem; color:#374151; }
-    .invite-teacher-info span { width:7.2rem; flex-shrink:0; color:#9ca3af; font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; padding-top:.15rem; }
-    .invite-empty { color:#c4b5fd; font-size:.9rem; margin:0; }
-    .invite-search { width:100%; max-width:360px; border:1.5px solid #e4dffa; border-radius:10px; padding:.6rem .9rem; font-family:'DM Sans',sans-serif; font-size:.9rem; color:#16132b; outline:none; background:#faf9ff; margin-bottom:.9rem; }
-    .invite-search:focus { border-color:#a78bfa; background:#fff; }
-    .invite-row .copy-btn { background:none; border:1.5px solid #e4dffa; border-radius:7px; padding:2px 9px; font-size:.72rem; font-weight:700; color:#7c3aed; cursor:pointer; font-family:'DM Sans',sans-serif; }
-    .invite-card { background:#faf9ff; border:1.5px solid #e4dffa; border-radius:14px; padding:1.2rem; position:relative; transition:border-color .2s; }
-    .invite-card:hover { border-color:#a78bfa; }
-    .invite-card.used  { opacity:.5; }
-
-    .invite-code { font-family:'DM Sans',sans-serif; font-size:1.35rem; font-weight:800; color:#7c3aed; letter-spacing:.08em; margin-bottom:.4rem; display:flex; align-items:center; gap:.6rem; }
-    .invite-copy { background:none; border:1.5px solid #e4dffa; border-radius:8px; padding:3px 10px; font-size:.72rem; font-weight:700; color:#9ca3af; cursor:pointer; transition:all .15s; font-family:'DM Sans',sans-serif; }
-    .invite-copy:hover { border-color:#a78bfa; color:#7c3aed; }
-    .invite-meta { font-size:.78rem; color:#9ca3af; }
-    .invite-role-badge { display:inline-block; font-size:.7rem; font-weight:700; padding:2px 8px; border-radius:20px; margin-bottom:.4rem; }
-    .invite-role-badge.teacher { background:rgba(16,185,129,.12); color:var(--teacher); }
-    .invite-role-badge.admin   { background:rgba(245,158,11,.12); color:var(--admin-c); }
-    .invite-del-btn { background:none; border:none; color:#ef4444; cursor:pointer; font-size:.8rem; font-weight:700; font-family:'DM Sans',sans-serif; padding:.2rem .35rem; }
-    .invite-del-btn:hover { text-decoration:underline; }
-    .used-badge { font-size:.72rem; background:#f3f4f6; color:#9ca3af; border-radius:20px; padding:2px 8px; }
-
-    .gen-invite-btn { padding:.68rem 1.4rem; background:linear-gradient(135deg,#7c3aed,#6d28d9); color:white; border:none; border-radius:11px; font-family:'DM Sans',sans-serif; font-size:.9rem; font-weight:700; cursor:pointer; transition:opacity .2s; display:flex; align-items:center; gap:.5rem; margin-bottom:1.2rem; }
-    .gen-invite-btn:hover { opacity:.88; }
-    .gen-invite-controls { display:flex; gap:.8rem; align-items:center; margin-bottom:1.2rem; flex-wrap:wrap; }
-    .invite-type-sel { border:1.5px solid #e4dffa; border-radius:10px; padding:.55rem .9rem; font-family:'DM Sans',sans-serif; font-size:.9rem; color:#374151; outline:none; background:#faf9ff; }
-    .invite-exp-sel  { border:1.5px solid #e4dffa; border-radius:10px; padding:.55rem .9rem; font-family:'DM Sans',sans-serif; font-size:.9rem; color:#374151; outline:none; background:#faf9ff; }
 
     /* -- USERS TABLE -- */
     .users-controls { display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; margin-bottom:1.3rem; }
@@ -128,7 +86,6 @@
     .users-table-wrap { background:#fff; border-radius:18px; overflow:hidden; box-shadow:0 4px 24px rgba(124,58,237,.10); border:1px solid rgba(124,58,237,.08); animation:fadeUp .4s ease; }
     html[data-theme="dark"] .users-table-wrap,
     html[data-theme="dark"] .card-heading,
-    html[data-theme="dark"] .invite-heading { color:#f3f4f6 !important; }
     html[data-theme="dark"] .users-table-wrap { background:#1a1d2e !important; border-color:#2e3350 !important; }
     html[data-theme="dark"] .users-table-wrap td,
     html[data-theme="dark"] .users-table-wrap strong { color:#f3f4f6 !important; }
@@ -168,6 +125,7 @@
       .page-tabs { width:100%; }
       .create-card { padding:1.15rem 1rem; }
       .type-pill { min-height:40px; }
+      .admin-badge { display:none; }
     }
     table { width:100%; border-collapse:collapse; }
     thead { background:#faf9ff; }
@@ -191,9 +149,9 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=70"></script>
-<script src="script.js?v=25"></script>
-<script src="portal-sidebar.js?v=42"></script>
+<script src="api.js?v=72"></script>
+<script src="script.js?v=26"></script>
+<script src="portal-sidebar.js?v=43"></script>
 <div class="topbar">
   <a class="topbar-logo" href="index.html"><div class="topbar-logo-gem"><img src="Prismcrys.png" style="width:100%;height:100%;object-fit:contain;display:block;" alt="PRISM"/></div>PRISM</a>
   <span class="admin-badge"> Admin Panel</span>
@@ -270,6 +228,6 @@
   </main>
 </div>
 
-<script src="pages/manage.js?v=19"></script>
+<script src="pages/manage.js?v=20"></script>
 </body>
 </html>

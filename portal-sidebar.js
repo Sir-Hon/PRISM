@@ -946,6 +946,21 @@ function prismOpenClassFromLocation() {
   openClassDetail(classId, teacherId, subject || 'Class', color || '#7c3aed');
 }
 
+function prismPaintSidebarEarly() {
+  if (!document.querySelector('aside.sidebar button.sidebar-logout')) return false;
+  if (document.documentElement.dataset.prismSidebarEarly === '1') return true;
+  document.documentElement.dataset.prismSidebarEarly = '1';
+  try { initSidebar(prismActivePageFromPath()); } catch (e) { /* the page script paints again */ }
+  return true;
+}
+
+if (!prismPaintSidebarEarly()) {
+  var prismSidebarBoot = new MutationObserver(function () {
+    if (prismPaintSidebarEarly()) prismSidebarBoot.disconnect();
+  });
+  prismSidebarBoot.observe(document.documentElement, { childList: true, subtree: true });
+}
+
 document.addEventListener('DOMContentLoaded', function () {
   prismEnsureThemeToggle();
   prismBindLogoutButtons();

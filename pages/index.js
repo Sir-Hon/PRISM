@@ -81,9 +81,9 @@ function teacherChipPhoto(teacherId) {
 function buildTeacherChip(teacherId) {
   var p = teacherChipPhoto(teacherId);
   var av = p.src
-    ? '<img src="'+p.src+'" data-av-fallback="'+p.initial+'" style="width:26px;height:26px;border-radius:50%;object-fit:cover;flex-shrink:0;"/>'
-    : '<div style="width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#10b981,#6ee7b7);display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:800;color:white;flex-shrink:0;">'+p.initial+'</div>';
-  return av+'<span style="font-size:.82rem;color:#6b7280;">'+p.name+'</span>';
+    ? '<img src="'+prismEscHtml(p.src).replace(/"/g,'&quot;')+'" data-av-fallback="'+prismEscHtml(p.initial).replace(/"/g,'&quot;')+'" style="width:26px;height:26px;border-radius:50%;object-fit:cover;flex-shrink:0;"/>'
+    : '<div style="width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#10b981,#6ee7b7);display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:800;color:white;flex-shrink:0;">'+prismEscHtml(p.initial)+'</div>';
+  return av+'<span style="font-size:.82rem;color:#6b7280;">'+prismEscHtml(p.name)+'</span>';
 }
 function buildTeacherChipInline(teacherId) {
   var p = teacherChipPhoto(teacherId);
@@ -1018,7 +1018,7 @@ function streamMaterialActionsStudent(classId, p) {
   var row = 'margin-top:.8rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;';
   var bits = '';
   if (mat && mat.file_path) {
-    bits += '<button type="button" onclick=\'prismOpenMaterialUrl('+JSON.stringify(mat.file_path)+','+JSON.stringify(mat.mime_type||'')+','+JSON.stringify(mat.file_name||'')+')\' style="'+btn+'background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;border:none;cursor:pointer;">View</button>';
+    bits += '<button type="button" onclick=\'prismOpenMaterialUrl('+prismJsArg(mat.file_path)+','+prismJsArg(mat.mime_type||'')+','+prismJsArg(mat.file_name||'')+')\' style="'+btn+'background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;border:none;cursor:pointer;">View</button>';
   }
   if (mat && !mat.file_path && (mat.file_data || mat.file_name)) {
     bits += '<button type="button" onclick="previewStudentMaterialBlob(\''+classId+'\',\''+mat.id+'\')" style="'+btn+'background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;border:none;cursor:pointer;">View</button>';
@@ -1032,7 +1032,7 @@ function streamMaterialActionsStudent(classId, p) {
   if (hrefM && (hrefM.indexOf('http') === 0 || hrefM.indexOf('www.') === 0)) {
     bits += '<a href="'+prismEscAttr(hrefM)+'" target="_blank" rel="noopener" style="'+btn+'background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;"> Open link</a>';
   } else if (!bits && att.charAt(0) === '/') {
-    bits += '<button type="button" onclick=\'prismOpenMaterialUrl('+JSON.stringify(att)+',"","")\' style="'+btn+'background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;border:none;cursor:pointer;"> Open</button>';
+    bits += '<button type="button" onclick=\'prismOpenMaterialUrl('+prismJsArg(att)+',"","")\' style="'+btn+'background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;border:none;cursor:pointer;"> Open</button>';
   }
   return bits ? '<div style="'+row+'">'+bits+'</div>' : '';
 }
@@ -1059,12 +1059,6 @@ async function previewStudentMaterialBlob(classId, id) {
   prismOpenMaterialUrl(src, mime, name);
 }
 
-function prismEscAttr(s) {
-  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-}
-function prismEscHtml(s) {
-  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
 function asgnDomId(id) { return String(id).replace(/[^a-zA-Z0-9_-]/g, '_'); }
 /** Normalize API/localStorage assignment row (snake_case + occasional camelCase). */
 function normalizeAssignmentForUI(a) {
@@ -1148,12 +1142,12 @@ function studentSubmissionFilesHtml(sub) {
 
   items.forEach(function(it) {
     var name = it.name || 'file';
-    parts.push('<button type="button" class="asgn-file-row" onclick=\'prismOpenMaterialUrl(' + JSON.stringify(it.path) + ',' + JSON.stringify(it.mime || '') + ',' + JSON.stringify(name) + ')\'>' + prismEscHtml(name) + '</button>');
+    parts.push('<button type="button" class="asgn-file-row" onclick=\'prismOpenMaterialUrl(' + prismJsArg(it.path) + ',' + prismJsArg(it.mime || '') + ',' + prismJsArg(name) + ')\'>' + prismEscHtml(name) + '</button>');
   });
   if ((sub.file_data || sub.file_name) && !items.length) {
     var fn = prismEscHtml(sub.file_name || 'Submitted file');
     var openInline = sub.file_data
-      ? ' onclick=\'prismOpenMaterialUrl(' + JSON.stringify(sub.file_data) + ',' + JSON.stringify(sub.mime_type || '') + ',' + JSON.stringify(sub.file_name || 'submission') + ')\''
+      ? ' onclick=\'prismOpenMaterialUrl(' + prismJsArg(sub.file_data) + ',' + prismJsArg(sub.mime_type || '') + ',' + prismJsArg(sub.file_name || 'submission') + ')\''
       : '';
     parts.push('<button type="button" class="asgn-file-row student-sub-dl-btn"' + openInline + '>' + fn + '</button>');
   } else if (inlineCount > 0 && !items.length && !sub.file_data && parsed) {
@@ -1484,7 +1478,7 @@ function studentAssignmentStreamHtml(classId, a, startOpen) {
     html += embedded || ('<a class="student-mat-link" href="' + prismEscAttr(href) + '" target="_blank" rel="noopener">' + prismEscHtml(href) + '</a>');
   }
   if (a.attach_file_path) {
-    html += '<button type="button" class="asgn-file-row" onclick=\'prismOpenMaterialUrl(' + JSON.stringify(a.attach_file_path) + ',' + JSON.stringify(a.attach_mime || '') + ',' + JSON.stringify(a.attach_file_name || 'Attachment') + ')\'>' + prismEscHtml(a.attach_file_name || 'Attachment') + '</button>';
+    html += '<button type="button" class="asgn-file-row" onclick=\'prismOpenMaterialUrl(' + prismJsArg(a.attach_file_path) + ',' + prismJsArg(a.attach_mime || '') + ',' + prismJsArg(a.attach_file_name || 'Attachment') + ')\'>' + prismEscHtml(a.attach_file_name || 'Attachment') + '</button>';
   }
   html += studentTurnInBlock(classId, a);
   return html + '</div></details>';
@@ -1595,8 +1589,8 @@ function buildStreamPanel(classId) {
     var focused = streamAsgn && focusId && String(streamAsgn.id) === focusId;
     return '<div class="stream-post' + (focused ? ' stream-post-focus' : '') + '"' + (postDomId ? ' id="' + postDomId + '"' : '') + '>'
       + '<div class="post-header">'
-      + '<div class="post-avatar">'+(p.author||'T').charAt(0)+'</div>'
-      + '<div class="post-meta"><div class="post-author">'+(p.author||'Teacher')+'</div><div class="post-date">'+dl+'</div></div>'
+      + '<div class="post-avatar">'+prismEscHtml((p.author||'T').charAt(0))+'</div>'
+      + '<div class="post-meta"><div class="post-author">'+prismEscHtml(p.author||'Teacher')+'</div><div class="post-date">'+prismEscHtml(dl)+'</div></div>'
       + '<span class="post-badge '+p.type+'">'+(quizBadge || p.type)+'</span>'
       + '</div>'
       + (p.type === 'material'
@@ -1701,7 +1695,7 @@ async function openStudentAssignmentModal(classId, asgnId) {
     } else if (attachKind === 'video-file') {
       teacherRefInner += '<video src="' + prismEscAttr(absAttach) + '" controls style="width:100%;max-height:240px;border-radius:10px;margin-top:.5rem;background:#0f172a;"></video>';
     }
-    teacherRefInner += '<button type="button" class="asgn-file-row" onclick=\'prismOpenMaterialUrl(' + JSON.stringify(attachPath) + ',' + JSON.stringify(a.attach_mime || '') + ',' + JSON.stringify(a.attach_file_name || 'Attachment') + ')\'>' + prismEscHtml(a.attach_file_name || 'Attachment') + '</button>';
+    teacherRefInner += '<button type="button" class="asgn-file-row" onclick=\'prismOpenMaterialUrl(' + prismJsArg(attachPath) + ',' + prismJsArg(a.attach_mime || '') + ',' + prismJsArg(a.attach_file_name || 'Attachment') + ')\'>' + prismEscHtml(a.attach_file_name || 'Attachment') + '</button>';
   }
   var teacherRef = teacherRefInner;
   var submitBlock = studentTurnInBlock(classId, a);
@@ -1835,7 +1829,7 @@ function studentMaterialPieceInner(classId, piece) {
     return '<iframe class="student-mat-frame" src="' + prismEscAttr(fileSrc) + '" title="' + prismEscAttr(name) + '"></iframe>';
   }
   if (piece.file_path) {
-    return '<button type="button" class="student-mat-file" onclick=\'prismOpenMaterialUrl(' + JSON.stringify(piece.file_path) + ',' + JSON.stringify(piece.mime_type || '') + ',' + JSON.stringify(name) + ')\'>' + prismEscHtml(name) + '</button>';
+    return '<button type="button" class="student-mat-file" onclick=\'prismOpenMaterialUrl(' + prismJsArg(piece.file_path) + ',' + prismJsArg(piece.mime_type || '') + ',' + prismJsArg(name) + ')\'>' + prismEscHtml(name) + '</button>';
   }
   if (piece.id) {
     return '<button type="button" class="student-mat-file" onclick=\'previewStudentMaterialBlob(' + JSON.stringify(classId) + ',' + JSON.stringify(piece.id || '') + ')\'>' + prismEscHtml(name) + '</button>';
@@ -1940,7 +1934,7 @@ async function renderAnnouncements() {
     var who = a.audience && a.audience !== 'everyone' ? (' · ' + String(a.audience_label || '').replace(/</g, '')) : '';
     var text = String(a.text == null ? '' : a.text).replace(/</g, '&lt;').replace(/>/g, '&gt;');
     return '<div style="display:flex;gap:.8rem;padding:.8rem 0;border-bottom:1px solid #f5f3ff;">'
-      + '<div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,#d97706);color:white;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.85rem;flex-shrink:0;">' + String(a.author || 'A').charAt(0) + '</div>'
+      + '<div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,#d97706);color:white;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.85rem;flex-shrink:0;">' + prismEscHtml(String(a.author || 'A').charAt(0)) + '</div>'
       + '<div><div class="ann-author" style="font-size:.88rem;font-weight:700;">' + String(a.author || 'Admin').replace(/</g, '&lt;') + pill + ' <span style="font-size:.74rem;color:#9ca3af;">' + dl + who.replace(/</g, '&lt;') + '</span></div>'
       + '<div class="ann-text" style="font-size:.88rem;line-height:1.65;margin-top:.25rem;">' + text + '</div></div></div>';
   }).join('');
@@ -1964,7 +1958,7 @@ function renderActivity() {
     var subj = joined[pk] ? joined[pk].subject : '';
     return '<div style="display:flex;align-items:flex-start;gap:.8rem;padding:.8rem 0;border-bottom:1px solid #f5f3ff;">'
       + '<div style="width:34px;height:34px;border-radius:8px;background:'+c.bg+';display:flex;align-items:center;justify-content:center;font-size:.62rem;font-weight:800;letter-spacing:.04em;color:#4c1d95;flex-shrink:0;">'+c.icon+'</div>'
-      + '<div style="flex:1;min-width:0;"><div style="font-size:.88rem;font-weight:600;color:#16132b;line-height:1.4;">'+(p.body.length>65?p.body.slice(0,65)+'…':p.body)+'</div>'
+      + '<div style="flex:1;min-width:0;"><div style="font-size:.88rem;font-weight:600;color:#16132b;line-height:1.4;">'+prismEscHtml(p.body.length>65?p.body.slice(0,65)+'…':p.body)+'</div>'
       + '<div style="font-size:.75rem;color:#9ca3af;margin-top:.15rem;">'+(subj?subj+' · ':'')+dl+'</div></div></div>';
   }).join('');
 }

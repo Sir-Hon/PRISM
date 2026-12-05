@@ -1747,7 +1747,7 @@ function renderClasswork() {
     var pieces = teacherMaterialPieces(it);
     var actions = pieces.map(function (p) {
       if (p.kind === 'file' && p.path) {
-        return '<button type="button" onclick=\'prismOpenMaterialUrl(' + JSON.stringify(p.path) + ',' + JSON.stringify(p.mime || '') + ',' + JSON.stringify(p.name || '') + ')\' style="' + btn + '">' + teacherEsc(p.name || 'File') + '</button>';
+        return '<button type="button" onclick=\'prismOpenMaterialUrl(' + prismJsArg(p.path) + ',' + prismJsArg(p.mime || '') + ',' + prismJsArg(p.name || '') + ')\' style="' + btn + '">' + teacherEsc(p.name || 'File') + '</button>';
       }
       if (p.kind === 'file') return '<button type="button" onclick="downloadMaterial(\'' + it.id + '\')" style="' + btn + '">' + teacherEsc(p.name || 'Download') + '</button>';
       return '<a href="' + teacherEsc(p.url) + '" target="_blank" rel="noopener" style="' + btn + '">Open link</a>';
@@ -1769,7 +1769,7 @@ function renderClasswork() {
     var attachMime = String(it.attach_mime || it.attachMime || '').trim();
     var attachUrl = String(it.attach_url || it.attachUrl || '').trim();
     var actions = '';
-    if (attachPath) actions += '<button type="button" onclick=\'prismOpenMaterialUrl(' + JSON.stringify(attachPath) + ',' + JSON.stringify(attachMime) + ',' + JSON.stringify(attachName) + ')\' style="' + btn + '">' + teacherEsc(attachName) + '</button>';
+    if (attachPath) actions += '<button type="button" onclick=\'prismOpenMaterialUrl(' + prismJsArg(attachPath) + ',' + prismJsArg(attachMime) + ',' + prismJsArg(attachName) + ')\' style="' + btn + '">' + teacherEsc(attachName) + '</button>';
     if (attachUrl) {
       var href = typeof prismNormalizeHttpUrl === 'function' ? (prismNormalizeHttpUrl(attachUrl) || attachUrl) : attachUrl;
       actions += '<a href="' + teacherEsc(href) + '" target="_blank" rel="noopener" style="' + btn + '">Open link</a>';
@@ -1833,7 +1833,7 @@ function renderMaterials(){
     const btnBase = 'border:none;padding:.38rem .9rem;border-radius:8px;font-size:.78rem;font-weight:700;white-space:nowrap;cursor:pointer;text-decoration:none;display:inline-block;margin:.2rem .35rem .2rem 0;';
     let actionBtn = filePieces.map(function (p) {
       if (p.path) {
-        return '<button type="button" onclick=\'prismOpenMaterialUrl('+JSON.stringify(p.path)+','+JSON.stringify(p.mime||'')+','+JSON.stringify(p.name||'')+')\' style="'+btnBase+'background:#10b981;color:white;">'+teacherEsc(p.name || 'File')+'</button>';
+        return '<button type="button" onclick=\'prismOpenMaterialUrl('+prismJsArg(p.path)+','+prismJsArg(p.mime||'')+','+prismJsArg(p.name||'')+')\' style="'+btnBase+'background:#10b981;color:white;">'+teacherEsc(p.name || 'File')+'</button>';
       }
       return '<button type="button" onclick="downloadMaterial(\''+it.id+'\')" style="'+btnBase+'background:#10b981;color:white;">'+teacherEsc(p.name || 'Download')+'</button>';
     }).join('') + linkPieces.map(function (p) {
@@ -1984,7 +1984,7 @@ function renderAssignments(){
     let srcBtns = '';
     if (attachPath) {
       const prev = typeof prismCanPreviewInBrowser === 'function' && prismCanPreviewInBrowser(attachMime, attachName);
-      srcBtns += '<button type="button" onclick=\'prismOpenMaterialUrl('+JSON.stringify(attachPath)+','+JSON.stringify(attachMime)+','+JSON.stringify(attachName)+')\' style="'+btnBase+'background:#ede9fe;color:#5b21b6;">'+(prev?' Source':' Source')+'</button>';
+      srcBtns += '<button type="button" onclick=\'prismOpenMaterialUrl('+prismJsArg(attachPath)+','+prismJsArg(attachMime)+','+prismJsArg(attachName)+')\' style="'+btnBase+'background:#ede9fe;color:#5b21b6;">'+(prev?' Source':' Source')+'</button>';
     }
     if (attachUrl) {
       const href = typeof prismNormalizeHttpUrl === 'function' ? (prismNormalizeHttpUrl(attachUrl) || attachUrl) : attachUrl;

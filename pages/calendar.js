@@ -127,7 +127,7 @@ if (typeof initSidebar === 'function') initSidebar('calendar');
  item.className = 'ev-item'; item.onclick = () => openEditEvent(ev.id);
  const dl = new Date(ev.date+'T00:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
  const bar = `<div class="ev-color-bar" style="background:${ev.color||'#6d28d9'}"></div>`;
- const info = `<div class="ev-info"><div class="ev-title">${ev.title}</div><div class="ev-meta">${dl}${ev.time?' · '+fmtTime(ev.time):''}${ev.notes?' · '+ev.notes.substring(0,40):''}</div></div>`;
+ const info = `<div class="ev-info"><div class="ev-title">${prismEscHtml(ev.title)}</div><div class="ev-meta">${dl}${ev.time?' · '+fmtTime(ev.time):''}${ev.notes?' · '+prismEscHtml(ev.notes.substring(0,40)):''}</div></div>`;
  const alarm = (ev.alarm!==''&&ev.alarm!==undefined) ? '<span class="ev-alarm-badge"></span>' : '';
  item.innerHTML = bar + info + alarm;
  list.appendChild(item);
