@@ -915,6 +915,10 @@ body.sidebar-open {
   .cw-date { flex-shrink: 0; }
   .cw-body { padding-left: 1rem; }
   .banner-pop { width: min(232px, calc(100vw - 2rem)); }
+  .topbar-ann-panel { width: min(360px, calc(100vw - 1rem)); max-width: calc(100vw - 1rem); right: .5rem; left: auto; }
+  .topbar-right { gap: .35rem; }
+  .cor-actions, .search-bar, .filter-row { min-width: 0; }
+  .cor-actions .cor-btn, .search-bar .btn { min-height: 40px; }
 
   /* Fingertip-sized targets (only on phones) */
   .page-tabs { flex-wrap: wrap; }

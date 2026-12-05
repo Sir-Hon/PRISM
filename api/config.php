@@ -256,16 +256,28 @@ function prism_portal_slug(): string {
     if (preg_match('#/(student|faculty|registry)(/|$)#', $ref, $m)) {
         return $m[1];
     }
-    return 'student';
+    // Shared host (apex domain / localhost): no dedicated portal lock.
+    return '';
+}
+
+/** True when this request is on student/faculty/registry host or path. */
+function prism_portal_locked(): bool {
+    return prism_portal_slug() !== '';
 }
 
 function prism_portal_role(): string {
     $map = prism_portal_map();
     $slug = prism_portal_slug();
-    return $map[$slug] ?? 'student';
+    if ($slug !== '' && isset($map[$slug])) {
+        return $map[$slug];
+    }
+    return 'student';
 }
 
 function prism_session_cookie_name(): string {
+    if (!prism_portal_locked()) {
+        return 'prism_app';
+    }
     return 'prism_' . prism_portal_role();
 }
 
@@ -636,7 +648,7 @@ function requireAuth($allowedRoles = []) {
     if (!empty($allowedRoles) && !in_array($_SESSION['role'], $allowedRoles, true)) {
         fail('Forbidden', 403);
     }
-    if ((string) ($_SESSION['role'] ?? '') !== prism_portal_role()) {
+    if (prism_portal_locked() && (string) ($_SESSION['role'] ?? '') !== prism_portal_role()) {
         fail('Forbidden', 403);
     }
     return [

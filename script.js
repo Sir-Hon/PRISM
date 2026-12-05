@@ -40,9 +40,12 @@
     'status.html': ['student'],
   };
 
+  var portalSlug = typeof prismPortalSlug === 'function' ? prismPortalSlug() : '';
   var portal = typeof prismPortalRole === 'function' ? prismPortalRole() : 'student';
   var pageRoles = PAGE_ROLES[currentPage];
-  if (pageRoles && pageRoles.indexOf(portal) === -1) {
+  // Dedicated student/faculty/registry hosts keep out the other roles.
+  // Shared hosts rely on the signed-in role from prismAuthGuard instead.
+  if (portalSlug && pageRoles && pageRoles.indexOf(portal) === -1) {
     window.location.replace(portal === 'teacher' ? 'teacher.html' : portal === 'admin' ? 'admin.html' : 'index.html');
     return;
   }

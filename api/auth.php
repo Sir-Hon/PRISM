@@ -21,7 +21,7 @@ if ($method === 'POST' && $action === 'login') {
 
     if (!$id || $pw === '' || !$role) fail('Missing credentials');
     if (!in_array($role, ['student', 'teacher', 'admin'], true)) fail('Incorrect credentials', 401);
-    if ($role !== prism_portal_role()) fail('This portal does not accept that sign-in.', 403);
+    if (prism_portal_locked() && $role !== prism_portal_role()) fail('This portal does not accept that sign-in.', 403);
     if ($role === 'student' && !prism_is_ctu_student_id($id)) {
         fail('Enter your 7-digit CTU student ID');
     }
@@ -129,7 +129,7 @@ if ($method === 'GET' && $action === 'session') {
     } catch (Throwable $e) {
         error_log('PRISM session lookup: ' . $e->getMessage());
     }
-    if (($user['role'] ?? '') !== prism_portal_role()) {
+    if (prism_portal_locked() && ($user['role'] ?? '') !== prism_portal_role()) {
         ok(['loggedIn' => false]);
     }
     ok(['loggedIn' => true, 'user' => $user, 'csrf_token' => prism_csrf_token()]);
@@ -163,7 +163,7 @@ if ($method === 'POST' && $action === 'register_teacher') {
 if ($method === 'POST' && $action === 'register_admin') {
     startSession();
     if (empty($_SESSION['role']) || $_SESSION['role'] !== 'admin') fail('Forbidden', 403);
-    if ($_SESSION['role'] !== prism_portal_role()) fail('Forbidden', 403);
+    if (prism_portal_locked() && $_SESSION['role'] !== prism_portal_role()) fail('Forbidden', 403);
     $b    = getBody();
     $id   = trim($b['id']       ?? '');
     $pw   = trim($b['password'] ?? '');

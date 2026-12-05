@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM — Security</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=55"/>
+  <link rel="stylesheet" href="portal.css?v=56"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     :root { --teacher:#10b981; --admin-c:#f59e0b; --student:#6366f1; }
@@ -84,9 +84,15 @@
     .total-badge { font-size:.82rem; color:#6b7280; background:#f5f3ff; padding:5px 14px; border-radius:20px; border:1px solid #e4dffa; white-space:nowrap; }
 
     .users-table-wrap { background:#fff; border-radius:18px; overflow:hidden; box-shadow:0 4px 24px rgba(124,58,237,.10); border:1px solid rgba(124,58,237,.08); animation:fadeUp .4s ease; }
+    html[data-theme="dark"] .page-tabs,
+    html[data-theme="dark"] .create-card,
     html[data-theme="dark"] .users-table-wrap,
-    html[data-theme="dark"] .card-heading,
-    html[data-theme="dark"] .users-table-wrap { background:#1a1d2e !important; border-color:#2e3350 !important; }
+    html[data-theme="dark"] .card-heading { background:#1a1d2e !important; border-color:#2e3350 !important; color:#f3f4f6; }
+    html[data-theme="dark"] .page-tab { color:#d1d5db; }
+    html[data-theme="dark"] .page-tab.active { background:#7c3aed; color:#fff; }
+    html[data-theme="dark"] .search-input,
+    html[data-theme="dark"] .f input,
+    html[data-theme="dark"] .f select { background:#24283d !important; color:#f3f4f6 !important; border-color:#3d4468 !important; }
     html[data-theme="dark"] .users-table-wrap td,
     html[data-theme="dark"] .users-table-wrap strong { color:#f3f4f6 !important; }
     html[data-theme="dark"] .card-sub,
@@ -149,8 +155,8 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=72"></script>
-<script src="script.js?v=26"></script>
+<script src="api.js?v=74"></script>
+<script src="script.js?v=27"></script>
 <script src="portal-sidebar.js?v=43"></script>
 <div class="topbar">
   <a class="topbar-logo" href="index.html"><div class="topbar-logo-gem"><img src="Prismcrys.png" style="width:100%;height:100%;object-fit:contain;display:block;" alt="PRISM"/></div>PRISM</a>

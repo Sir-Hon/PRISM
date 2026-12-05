@@ -180,15 +180,42 @@ function fetchCorCatalog() {
   return corCatalogPromise;
 }
 
-function matchingCors(year, sem, query) {
+function corItemMatchesSection(item, program, year, letter) {
+  program = String(program || '').trim();
+  year = String(year || '').trim();
+  letter = String(letter || '').trim().toUpperCase();
+  if (!program || !/^[1-4]$/.test(year) || !/^[A-F]$/.test(letter)) return false;
+  if (String(item.program || '').trim() !== program) return false;
+  var want = corBlockText(program, year, letter);
+  var block = String(item.block || '');
+  if (want && block === want) return true;
+  if (block === letter) return true;
+  return new RegExp('-' + year + letter + '(_|$)', 'i').test(block);
+}
+
+function filterCorItems(list, year, sem, query, opts) {
+  opts = opts || {};
   var q = (query || '').toLowerCase();
-  return (corCatalog.cors || []).filter(function (item) {
+  var ids = opts.studentIds || null;
+  return (list || []).filter(function (item) {
     if (year && item.school_year !== year) return false;
     if (sem && item.semester !== sem) return false;
+    if (opts.studentId && String(item.student_id) !== String(opts.studentId)) return false;
+    if (ids && ids.length) {
+      var inSection = ids.indexOf(String(item.student_id)) !== -1;
+      var byBlock = opts.program && corItemMatchesSection(item, opts.program, opts.year, opts.letter);
+      if (!inSection && !byBlock) return false;
+    } else if (opts.program) {
+      if (!corItemMatchesSection(item, opts.program, opts.year, opts.letter)) return false;
+    }
     if (!q) return true;
     var hay = ((item.student_name || '') + ' ' + (item.student_id || '') + ' ' + (item.label || '') + ' ' + (item.program || '') + ' ' + (item.block || '')).toLowerCase();
     return hay.indexOf(q) !== -1;
   });
+}
+
+function matchingCors(year, sem, query, opts) {
+  return filterCorItems((corCatalog && corCatalog.cors) || [], year, sem, query, opts);
 }
 
 function corFailText(err) {
@@ -375,10 +402,9 @@ function initCorAdmin() {
     setCorMsg(e.message || 'Could not load students', true);
   });
   loadCorRoster();
-  document.getElementById('cor-sent-year').addEventListener('change', loadSentCors);
-  document.getElementById('cor-sent-sem').addEventListener('change', loadSentCors);
-  document.getElementById('cor-sent-q').addEventListener('input', loadSentCors);
-  loadSentCors();
+  document.getElementById('cor-sem').addEventListener('change', function () {
+    if (document.getElementById('cor-sent')) loadSentCors();
+  });
 }
 
 function corCollegeLabel(code) {
@@ -515,6 +541,12 @@ function corAdminCanChange() {
 function setSendMode(mode) {
   if (mode !== 'student') editingCorId = '';
   sendMode = mode === 'student' ? 'student' : 'section';
+  if (sendMode === 'student') {
+    corOpen = null;
+    corAddQuery = '';
+  } else if (!editingCorId) {
+    selectedStudentId = '';
+  }
   document.getElementById('cor-mode-section').classList.toggle('active', sendMode === 'section');
   document.getElementById('cor-mode-student').classList.toggle('active', sendMode === 'student');
   document.getElementById('cor-one-student').style.display = sendMode === 'student' ? '' : 'none';
@@ -546,7 +578,8 @@ function syncCorSheet() {
   else if (sendMode === 'section' && corOpen) {
     var section = openSectionData();
     btn.textContent = 'Send to ' + (section && section.label ? section.label : 'section');
-  } else btn.textContent = 'Send to student';
+  } else if (sendMode === 'section') btn.textContent = 'Send certificates';
+  else btn.textContent = 'Send to student';
 }
 
 /** The open section as listed for the chosen academic year, or null. Includes students who are not enrolled. */
@@ -743,10 +776,19 @@ function renderSendTo() {
   if (sendMode === 'student') {
     var query = document.getElementById('cor-student-search').value.trim().toLowerCase();
     matches.textContent = '';
+    var oneHost = document.getElementById('cor-one-student');
+    var oldHist = oneHost && oneHost.querySelector('.cor-history');
+    if (oldHist) oldHist.remove();
     if (!query) {
       matches.style.display = 'none';
       var chosen = adminStudents.filter(function (s) { return s.id === selectedStudentId; })[0];
       count.textContent = chosen ? (corOfficialName(chosen.name || '') + ' · ' + chosen.id) : 'Search for one student.';
+      if (chosen && oneHost) {
+        mountCorHistory(oneHost, {
+          title: 'Certificate history · ' + corOfficialName(chosen.name || chosen.id),
+          studentId: chosen.id
+        });
+      }
       syncCorSheet();
       return;
     }
@@ -948,6 +990,13 @@ function renderOpenSection(host, count) {
     renderAddResults(section);
   });
   renderAddResults(section);
+  mountCorHistory(host, {
+    title: 'Certificate history · ' + section.label,
+    program: section.program,
+    year: section.year,
+    letter: section.letter,
+    studentIds: members.map(function (m) { return String(m.id); })
+  });
 }
 
 function corMemberRow(member, section) {
@@ -1522,30 +1571,65 @@ async function deliverCor(body, sendBtn) {
   }
 }
 
+function mountCorHistory(host, opts) {
+  opts = opts || {};
+  if (!host) return;
+  var wrap = document.createElement('div');
+  wrap.className = 'cor-history';
+  wrap.innerHTML =
+    '<h3></h3>' +
+    '<div class="cor-filter-row">' +
+      '<input id="cor-sent-q" type="text" placeholder="Search student name or ID" aria-label="Search certificates in this section">' +
+    '</div>' +
+    '<div id="cor-sent"></div>';
+  wrap.querySelector('h3').textContent = opts.title || 'Certificate history';
+  host.appendChild(wrap);
+  wrap.querySelector('#cor-sent-q').addEventListener('input', loadSentCors);
+  wrap._corHistoryOpts = opts;
+  loadSentCors();
+}
+
+function corHistoryOpts() {
+  var host = document.getElementById('cor-sent');
+  var wrap = host && host.closest ? host.closest('.cor-history') : null;
+  return (wrap && wrap._corHistoryOpts) || null;
+}
+
 function loadSentCors() {
-  var yearEl = document.getElementById('cor-sent-year');
-  var semEl = document.getElementById('cor-sent-sem');
+  var host = document.getElementById('cor-sent');
+  if (!host) return;
+  var yearEl = document.getElementById('cor-year');
+  var semEl = document.getElementById('cor-sem');
   var qEl = document.getElementById('cor-sent-q');
-  var year = yearEl.value;
-  var sem = semEl.value;
-  var query = qEl.value.trim();
-  var remote = corCatalog && corCatalog.capped && (year || sem || query);
+  var year = yearEl ? yearEl.value : '';
+  var sem = semEl ? semEl.value : '';
+  var query = qEl ? qEl.value.trim() : '';
+  var opts = corHistoryOpts() || {};
+  var remote = corCatalog && corCatalog.capped && (year || sem || query || opts.studentId || opts.program);
   var requestGen = corCatalogGen;
   var pending = remote
     ? PrismRecords.listCors({ school_year: year, semester: sem, q: query })
     : fetchCorCatalog();
   pending.then(function (data) {
     if (requestGen !== corCatalogGen) return;
+    if (!document.getElementById('cor-sent')) return;
+    host = document.getElementById('cor-sent');
+    opts = corHistoryOpts() || opts;
     var years = (corCatalog && corCatalog.years) || data.years || [];
-    fillAcademicYears(yearEl, years);
-    var host = document.getElementById('cor-sent');
-    var list = remote ? (data.cors || []) : matchingCors(year, sem, query);
-    data.years = years;
+    var filter = {
+      program: opts.program || '',
+      year: opts.year || '',
+      letter: opts.letter || '',
+      studentId: opts.studentId || '',
+      studentIds: opts.studentIds || null
+    };
+    var source = remote ? (data.cors || []) : ((corCatalog && corCatalog.cors) || []);
+    var list = filterCorItems(source, year, sem, query, filter);
     host.textContent = '';
     if (!list.length) {
       var empty = document.createElement('p');
       empty.className = 'cor-empty';
-      empty.textContent = (data.years || []).length ? 'No certificate matches those filters.' : 'No certificates have been sent yet.';
+      empty.textContent = years.length || source.length ? 'No certificates for this section yet.' : 'No certificates have been sent yet.';
       host.appendChild(empty);
       return;
     }

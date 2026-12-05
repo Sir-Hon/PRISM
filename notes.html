@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM - Notes</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=55"/>
+  <link rel="stylesheet" href="portal.css?v=56"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     :root { --n: #7c3aed; --n-dark: #6d28d9; --n-light: #ede9fe; }
@@ -116,6 +116,31 @@
     .fmt-size { border:1px solid #e4dffa; border-radius:7px; font-size:0.8rem; padding:0.32rem 0.4rem; color:#374151; background:#fff; cursor:pointer; font-family:'DM Sans',sans-serif; }
     .fmt-color { width:32px; height:32px; border:1px solid #e4dffa; border-radius:7px; cursor:pointer; padding:2px; background:#fff; }
 
+    html[data-theme="dark"] .notes-topbar,
+    html[data-theme="dark"] .notes-editor-wrap,
+    html[data-theme="dark"] .nb-modal,
+    html[data-theme="dark"] .nb-context-menu { background:#1a1d2e; border-color:#2e3350; color:#f3f4f6; }
+    html[data-theme="dark"] .notes-topbar h2,
+    html[data-theme="dark"] .nb-modal h3,
+    html[data-theme="dark"] .note-list-title,
+    html[data-theme="dark"] .note-title-input { color:#f3f4f6; }
+    html[data-theme="dark"] .note-list-item:hover { background:#24283d; }
+    html[data-theme="dark"] .note-list-item.active { background:#2a2450; }
+    html[data-theme="dark"] .note-list-panel,
+    html[data-theme="dark"] .editor-topbar,
+    html[data-theme="dark"] .fmt-bar,
+    html[data-theme="dark"] .note-footer { border-color:#2e3350; }
+    html[data-theme="dark"] .note-title-input,
+    html[data-theme="dark"] .note-body-input,
+    html[data-theme="dark"] .nb-modal input[type="text"] { background:#24283d; color:#f3f4f6; border-color:#3d4468; }
+    html[data-theme="dark"] .fmt-btn,
+    html[data-theme="dark"] .fmt-size,
+    html[data-theme="dark"] .fmt-color { background:#24283d; color:#e5e7eb; border-color:#3d4468; }
+    html[data-theme="dark"] .nb-ctx-item { color:#e5e7eb; }
+    html[data-theme="dark"] .nb-ctx-item:hover { background:#24283d; }
+    html[data-theme="dark"] .nb-mod-btn.cancel { background:#2a3148; color:#e5e7eb; }
+    html[data-theme="dark"] .empty-editor-msg { color:#9ca3af; }
+
     @media (max-width: 760px) {
       body.note-editing .notes-topbar,
       body.note-editing .notebooks-grid { display: none; }
@@ -138,12 +163,14 @@
       .note-footer { flex-wrap: wrap; gap: 0.55rem; }
       .note-footer span { flex: 1 1 8rem; min-width: 0; }
       .nb-modal { padding: 1.4rem 1.15rem; }
+      .nb-menu-btn { width:36px; height:36px; }
+      .notebook-card:hover { transform:none; }
     }
   </style>
 </head>
 <body>
-<script src="api.js?v=72"></script>
-<script src="script.js?v=26"></script>
+<script src="api.js?v=74"></script>
+<script src="script.js?v=27"></script>
 <script src="portal-sidebar.js?v=43"></script>
 <div class="topbar">
   <a class="topbar-logo" href="index.html"><div class="topbar-logo-gem"><img src="Prismcrys.png" style="width:100%;height:100%;object-fit:contain;display:block;" alt="PRISM"/></div>PRISM</a>

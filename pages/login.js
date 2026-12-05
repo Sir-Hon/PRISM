@@ -21,7 +21,14 @@ var ROLE_CONFIG = {
   },
 };
 
+var portalLocked = typeof prismPortalLocked === 'function' ? prismPortalLocked() : !!((typeof prismPortalSlug === 'function' && prismPortalSlug()));
 var currentRole = typeof prismPortalRole === 'function' ? prismPortalRole() : 'student';
+if (!portalLocked) {
+  try {
+    var as = new URLSearchParams(location.search).get('as') || '';
+    if (ROLE_CONFIG[as]) currentRole = as;
+  } catch (eRole) { /* ignore */ }
+}
 if (!ROLE_CONFIG[currentRole]) currentRole = 'student';
 var attempts = 0;
 var MAX_ATTEMPTS = 5;
@@ -43,6 +50,13 @@ function togglePw() {
   btn.textContent = el.type === 'password' ? 'Show' : 'Hide';
 }
 
+function setLoginRole(role) {
+  if (!ROLE_CONFIG[role]) return;
+  currentRole = role;
+  attempts = 0;
+  prepareLoginForm();
+}
+
 function prepareLoginForm() {
   var cfg = ROLE_CONFIG[currentRole];
   var badge = document.getElementById('modal-badge');
@@ -55,6 +69,13 @@ function prepareLoginForm() {
   document.title = 'PRISM ' + cfg.label + ' sign in';
   document.getElementById('access-note').innerHTML = cfg.note;
   document.getElementById('modal-box').style.setProperty('--modal-accent', cfg.accent);
+  var picks = document.getElementById('login-role-picks');
+  if (picks) {
+    picks.hidden = !!portalLocked;
+    picks.querySelectorAll('.login-role-pick').forEach(function (btn) {
+      btn.classList.toggle('is-on', btn.getAttribute('data-role') === currentRole);
+    });
+  }
   var idField = document.getElementById('input-id');
   idField.placeholder = cfg.placeholder;
   if (currentRole === 'student') {
@@ -159,7 +180,7 @@ async function bootLogin() {
     try {
       var data = await PrismAuth.checkSession();
       var role = data && data.user && data.user.role;
-      if (data && data.loggedIn && role && role === currentRole) {
+      if (data && data.loggedIn && role && (!portalLocked || role === currentRole)) {
         if (typeof prismMarkVisit === 'function') prismMarkVisit();
         window.location.replace(roleHome(role));
         return;
@@ -173,6 +194,14 @@ async function bootLogin() {
   setTimeout(clearBrowserFill, 400);
 }
 bootLogin();
+var rolePicks = document.getElementById('login-role-picks');
+if (rolePicks && !portalLocked) {
+  rolePicks.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('.login-role-pick') : null;
+    if (!btn) return;
+    setLoginRole(btn.getAttribute('data-role') || 'student');
+  });
+}
 var loginIdInput = document.getElementById('input-id');
 if (loginIdInput) {
   loginIdInput.addEventListener('input', function () {

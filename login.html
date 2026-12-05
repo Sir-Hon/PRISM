@@ -123,6 +123,9 @@
     .modal-role-badge { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; padding:2px 9px; border-radius:20px; margin:0 auto .45rem; }
     .modal-title { font-family:'DM Sans',sans-serif; font-size:1.15rem; font-weight:800; color:#f0f0f5; margin:0; text-align:center; }
     .modal-sub   { font-size:.75rem; color:#9ca3af; margin:.28rem 0 0; text-align:center; }
+    .login-role-picks { display:flex; flex-wrap:wrap; gap:.35rem; justify-content:center; margin:.7rem 0 0; }
+    .login-role-pick { border:1px solid #3a3a4a; background:#1a1a24; color:#d1d5db; border-radius:999px; padding:.32rem .75rem; font-family:'DM Sans',sans-serif; font-size:.75rem; font-weight:700; cursor:pointer; }
+    .login-role-pick.is-on { background:var(--modal-accent,var(--prism)); border-color:transparent; color:#fff; }
 
     .field { margin-bottom:.7rem; text-align:left; }
     .field label { display:block; font-size:.68rem; font-weight:600; color:#9ca3af; text-transform:uppercase; letter-spacing:.08em; margin-bottom:.28rem; }
@@ -161,7 +164,7 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=72"></script>
+<script src="api.js?v=74"></script>
 <div class="wrapper">
   <div class="logo">
     <div class="logo-gem"><img src="Prismcrys.png" style="width:100%;height:100%;object-fit:contain;display:block;" alt="PRISM"/></div>
@@ -174,6 +177,11 @@
       <div class="modal-role-badge" id="modal-badge"></div>
       <h2 class="modal-title" id="modal-title">Sign in</h2>
       <p class="modal-sub" id="modal-sub"></p>
+      <div class="login-role-picks" id="login-role-picks" hidden>
+        <button type="button" class="login-role-pick" data-role="student">Student</button>
+        <button type="button" class="login-role-pick" data-role="teacher">Teacher</button>
+        <button type="button" class="login-role-pick" data-role="admin">Admin</button>
+      </div>
     </div>
     <div class="access-note" id="access-note"></div>
     <form id="login-form" action="#" autocomplete="off" onsubmit="event.preventDefault(); handleLogin(); return false;">
@@ -208,6 +216,6 @@
   <p class="footer">&copy; 2026 Prism Portal &middot; CTU Daanbantayan</p>
 </div>
 
-<script src="pages/login.js?v=25"></script>
+<script src="pages/login.js?v=26"></script>
 </body>
 </html>

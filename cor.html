@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PRISM - Certificate of Registration</title>
   <link rel="icon" type="image/png" href="Prismcrys.png"/>
-  <link rel="stylesheet" href="portal.css?v=55"/>
+  <link rel="stylesheet" href="portal.css?v=56"/>
   <script src="portal-mobile.js?v=4" defer></script>
   <style>
     .cor-wrap { max-width: 980px; }
@@ -111,6 +111,11 @@
     .sent-actions { display:flex; gap:.4rem; flex-shrink:0; }
     .sent-actions .cor-btn { padding:.32rem .7rem; font-size:.75rem; }
     .sent-actions .cor-btn.danger { color:#b91c1c; border-color:#fecaca; }
+    .cor-history { margin:1.15rem 0 0; padding-top:.9rem; border-top:1px solid #f0ecff; }
+    .cor-history h3 { margin:0 0 .55rem; font-family:'DM Sans',sans-serif; font-size:.95rem; font-weight:800; color:#16132b; }
+    .cor-history .cor-filter-row { margin:0 0 .55rem; }
+    html[data-theme="dark"] .cor-history { border-top-color:#2e3350; }
+    html[data-theme="dark"] .cor-history h3 { color:#f3f4f6; }
     .cor-doc { background:#fff; color:#111; border:1px solid #d1d5db; width:min(100%, 8.5in); margin:0 auto; box-sizing:border-box; padding:.55rem 0 .7rem; font-family:Arial, Helvetica, sans-serif; }
     .cor-letterhead { position:relative; width:69.86%; margin:0 0 .35rem 11.87%; }
     .cor-head-main { display:block; width:100%; height:auto; }
@@ -220,8 +225,8 @@
   </style>
 </head>
 <body>
-<script src="api.js?v=72"></script>
-<script src="script.js?v=26"></script>
+<script src="api.js?v=74"></script>
+<script src="script.js?v=27"></script>
 <script src="portal-sidebar.js?v=43"></script>
 <div class="topbar">
   <a class="topbar-logo" href="index.html" id="cor-home"><div class="topbar-logo-gem"><img src="Prismcrys.png" style="width:100%;height:100%;object-fit:contain;display:block;" alt="PRISM"/></div>PRISM</a>
@@ -262,15 +267,6 @@
       </div>
       <div id="cor-admin" style="display:none;">
         <p class="cor-lead">Choose an academic year, then click a section. The certificate goes to everyone enrolled in that section. Each certificate keeps that student's own name and ID. Students marked irregular are left out of that send.</p>
-        <div class="cor-card" id="cor-sent-card">
-          <h2 style="margin:0 0 .7rem;font-size:1rem;">Certificate history</h2>
-          <div class="cor-filter-row">
-            <select id="cor-sent-year" aria-label="Academic year"><option value="">All academic years</option></select>
-            <select id="cor-sent-sem" aria-label="Semester"><option value="">All semesters</option><option>1st Semester</option><option>2nd Semester</option><option>Summer</option></select>
-            <input id="cor-sent-q" type="text" placeholder="Search student name or ID" aria-label="Search sent certificates">
-          </div>
-          <div id="cor-sent"></div>
-        </div>
         <div class="cor-card" id="cor-form"></div>
         <p class="cor-msg" id="cor-msg"></p>
         <div class="cor-actions" id="cor-send-actions" hidden>
@@ -283,6 +279,6 @@
     </div>
   </main>
 </div>
-<script src="pages/cor.js?v=27"></script>
+<script src="pages/cor.js?v=30"></script>
 </body>
 </html>

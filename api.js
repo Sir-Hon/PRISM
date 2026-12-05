@@ -66,10 +66,20 @@ function prismPortalSlug() {
   var path = window.location.pathname || '';
   var match = path.match(/\/(student|faculty|registry)(\/|$)/);
   if (match) return match[1];
-  return 'student';
+  // Shared host (apex / localhost): no dedicated portal lock.
+  return '';
+}
+function prismPortalLocked() {
+  return !!prismPortalSlug();
 }
 function prismPortalRole() {
-  return PRISM_PORTAL_ROLES[prismPortalSlug()] || 'student';
+  var slug = prismPortalSlug();
+  if (slug && PRISM_PORTAL_ROLES[slug]) return PRISM_PORTAL_ROLES[slug];
+  try {
+    var role = sessionStorage.getItem('prism_role') || '';
+    if (role === 'admin' || role === 'teacher' || role === 'student') return role;
+  } catch (e) { /* ignore */ }
+  return 'student';
 }
 function prismRememberOn() {
   try { return localStorage.getItem('prism_remember') === '1'; } catch (e) { return false; }
